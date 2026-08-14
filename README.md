@@ -1,1 +1,95 @@
-# my-repo
+# pet
+
+A digital pet that grows on the characters you type to Claude.
+
+Hook it into Claude Code and every prompt you write feeds it. Characters make it
+bigger, new words make it wiser, showing up day after day builds a bond, and
+going quiet makes it sleepy.
+
+```
+      \ | /
+     .--v--.
+    /       \
+    |  ^ ^  |
+    \  \_/  /
+     `-o-o-'
+
+  Nib the Sprout  (12d old, radiant)
+
+  size    [##################------]  6,529 chars
+  energy  [########################]  100%
+  wisdom  1,204 distinct words of 8,915
+  bond    9d streak  (best 9d, 214 prompts)
+
+  1,471 characters to Critter
+```
+
+One file, standard library only, no dependencies. State is a single small JSON
+file at `~/.claude/pet/state.json`.
+
+## Setup
+
+```sh
+python3 pet.py install    # adds the hook to ~/.claude/settings.json
+```
+
+Then start a new Claude Code session and type. After each prompt you'll see a
+line like:
+
+```
+[pet] * Nib the Sprout | 6,529 chars | 1,471 to Critter | radiant, 9d streak
+```
+
+`install` backs up your existing settings to `settings.json.bak` first and
+leaves everything else in the file untouched. Use `--project` to install into
+`./.claude/settings.json` instead, and `python3 pet.py uninstall` to remove it.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pet.py status` | Look at your pet |
+| `pet.py gallery` | See every life stage |
+| `pet.py name Mochi` | Rename it |
+| `pet.py feed --text "..."` | Feed it by hand |
+| `pet.py install` / `uninstall` | Wire the hook up or take it down |
+| `pet.py reset --yes` | Start over from an egg |
+
+## How it grows
+
+**Size** comes from the total characters you've typed, and drives the seven life
+stages:
+
+| Stage | Characters |
+| --- | --- |
+| Egg | 0 |
+| Wisp | 500 |
+| Sprout | 2,000 |
+| Critter | 8,000 |
+| Beast | 25,000 |
+| Sage | 75,000 |
+| Mythic | 200,000 |
+
+**Wisdom** counts the distinct words it has seen, up to 3,000.
+
+**Bond** is your streak of consecutive days talking to Claude.
+
+**Energy** refills to 100% every time you send a prompt and drains at 2 points
+an hour, so it sleeps through the night and looks faint after about two days of
+silence. Its face changes with energy: `^ ^` radiant, `o o` content, `- -`
+sleepy, `x x` faint.
+
+## Notes
+
+- The hook swallows every error and always exits 0, so it can never interfere
+  with a prompt reaching Claude.
+- Set `PET_QUIET=1` to grow the pet silently, without the status line.
+- Set `PET_STATE=/path/to/state.json` to keep the pet somewhere else.
+- The status line goes into the conversation as context, which is how Claude
+  gets to meet your pet too.
+
+## Tests
+
+```sh
+python3 -m unittest -v
+```
