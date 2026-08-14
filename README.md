@@ -49,11 +49,30 @@ leaves everything else in the file untouched. Use `--project` to install into
 | Command | What it does |
 | --- | --- |
 | `pet.py status` | Look at your pet |
+| `pet.py share` | Get a link to view it on your phone |
 | `pet.py gallery` | See every life stage |
 | `pet.py name Mochi` | Rename it |
 | `pet.py feed --text "..."` | Feed it by hand |
 | `pet.py install` / `uninstall` | Wire the hook up or take it down |
 | `pet.py reset --yes` | Start over from an egg |
+
+## On your phone
+
+`pet.py share` prints a link to a pocket LCD version of your pet — open it on
+your phone and add it to your home screen.
+
+```sh
+python3 pet.py share
+```
+
+The pet rides *inside* the link, in the part after the `#` that browsers never
+send to a server. There is nothing to sign up for, no server to keep running,
+and your vocabulary list never leaves your machine — only its size does.
+
+The trade-off: a link is a snapshot. Growth freezes at the moment you made it,
+so run `share` again for fresher numbers. Energy and mood are the exception —
+the page recomputes those live from the last-fed time, so your pet still gets
+sleepy in your pocket.
 
 ## How it grows
 

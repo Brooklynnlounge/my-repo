@@ -242,6 +242,47 @@ class TestHookInstall(unittest.TestCase):
         self.assertEqual(self.settings.read_text(encoding="utf-8"), "[1, 2, 3]")
 
 
+class TestShareLink(unittest.TestCase):
+    def decode(self, token):
+        import base64
+        padded = token + "=" * (-len(token) % 4)
+        return json.loads(base64.urlsafe_b64decode(padded).decode("ascii"))
+
+    def test_round_trips_the_fields_the_phone_shows(self):
+        state = pet.new_state()
+        state["name"] = "Mochi"
+        pet.feed(state, "hello world", now=1_700_000_000.0)
+        packed = self.decode(pet.encode_state(state))
+        self.assertEqual(packed[0], "Mochi")
+        self.assertEqual(packed[1], 11)
+        self.assertEqual(packed[5], 1_700_000_000)
+
+    def test_sends_the_vocabulary_size_not_the_words(self):
+        state = pet.new_state()
+        pet.feed(state, "alpha beta gamma")
+        packed = self.decode(pet.encode_state(state))
+        self.assertEqual(packed[4], 3)
+        self.assertNotIn("alpha", json.dumps(packed))
+
+    def test_token_is_url_safe_and_ascii(self):
+        state = pet.new_state()
+        state["name"] = "Mochi あい 🐣"
+        token = pet.encode_state(state)
+        self.assertTrue(all(c.isalnum() or c in "-_" for c in token), token)
+        self.assertEqual(self.decode(token)[0], "Mochi あい 🐣")
+
+    def test_token_stays_short(self):
+        state = pet.new_state()
+        pet.feed(state, "x" * 500)
+        self.assertLess(len(pet.encode_state(state)), 160)
+
+    def test_share_url_puts_the_pet_in_the_fragment(self):
+        url = pet.share_url(pet.new_state(), "https://example.com/pet")
+        head, _, token = url.partition("#")
+        self.assertEqual(head, "https://example.com/pet")
+        self.assertEqual(self.decode(token)[0], "Nib")
+
+
 class TestCli(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
