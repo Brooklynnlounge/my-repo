@@ -58,12 +58,21 @@ leaves everything else in the file untouched. Use `--project` to install into
 
 ## On your phone
 
-`pet.py share` prints a link to a pocket LCD version of your pet — open it on
-your phone and add it to your home screen.
+`pet.py share` prints a link to a 2D version of your pet, drawn in the style of
+Chrome's offline dinosaur game — open it on your phone and add it to your home
+screen.
 
 ```sh
 python3 pet.py share
 ```
+
+Your pet runs across a scrolling desert. Press space (or tap) to make it jump
+the cacti. It never dies: a cactus it clips just makes it stumble and carry on.
+
+The growth is the point, so it is drawn rather than described. Each stage is a
+larger pixel creature than the last — 10x11 pixels as an Egg, 26x20 as a
+Mythic — and it also scales smoothly *within* a stage, so every prompt you type
+makes it visibly a little bigger.
 
 The pet rides *inside* the link, in the part after the `#` that browsers never
 send to a server. There is nothing to sign up for, no server to keep running,
