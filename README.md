@@ -50,6 +50,7 @@ leaves everything else in the file untouched. Use `--project` to install into
 | --- | --- |
 | `pet.py status` | Look at your pet |
 | `pet.py share` | Get a link to view it on your phone |
+| `pet.py world` | Get a link to its 3D island |
 | `pet.py gallery` | See every life stage |
 | `pet.py name Mochi` | Rename it |
 | `pet.py feed --text "..."` | Feed it by hand |
@@ -82,6 +83,23 @@ The trade-off: a link is a snapshot. Growth freezes at the moment you made it,
 so run `share` again for fresher numbers. Energy and mood are the exception —
 the page recomputes those live from the last-fed time, so your pet still gets
 sleepy in your pocket.
+
+## In 3D
+
+`pet.py world` prints a link to **Nib's Island** (`world.html`), a small 3D game
+built on the same link format as `share`.
+
+```sh
+python3 pet.py world
+```
+
+Your pet is its pixel sprite extruded into a rounded voxel body, sized by stage
+and by progress within it. Walk it around a floating island (WASD or arrows, an
+on-screen stick on phones), jump with space, and drag to turn the camera. It
+eats the floating letters it bumps into. A ring of seven pedestals shows every
+life stage: the ones you have reached are lit in colour, the rest are ghosts
+with the character count they need. The sky follows energy, from bright day to
+dusk to a starry night, and a faint pet dozes with a `z Z` over its head.
 
 ## How it grows
 

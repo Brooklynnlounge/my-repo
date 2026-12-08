@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nib's Island</title>
+<meta name="claude:search" content="A small 3D game where your Claude Code pet, built from voxels, roams a floating island. Walk it around with the keys or an on-screen stick, jump, and gather floating letters; a ring of pedestals shows every life stage, lit once your pet has reached it. The sky follows the pet's energy, from bright day to a starry night when it gets sleepy. Like a tiny voxel sandbox or a 3D virtual pet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">
+<style>
+/*
+VOICE: playful, cosy, a handheld game you keep in your pocket.
+IDEA: a toy diorama, a floating island your pet lives on, like a snow globe.
+PICTURE: the full-screen 3D island itself, voxel pet in the middle.
+COLOUR and TYPE: sky blue and meadow green by day, ink-blue night; Pixelify Sans to echo the pixel pet.
+LAYOUT: game fills the screen; stats card top left, score top right, controls bottom.
+*/
+:root{color-scheme:light dark;--card:rgba(255,255,255,.86);--ink:#1d2433;--soft:#5b6478;--accent:#ff7a3d;--track:rgba(29,36,51,.14)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--card:rgba(20,24,40,.82);--ink:#eef1f8;--soft:#9aa3b8;--track:rgba(238,241,248,.16)}}
+:root[data-theme=dark]{--card:rgba(20,24,40,.82);--ink:#eef1f8;--soft:#9aa3b8;--track:rgba(238,241,248,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff}
+body{font:16px/1.4 "Pixelify Sans",ui-monospace,Menlo,monospace;color:var(--ink);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;pointer-events:none;z-index:2}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#info{top:max(12px,env(safe-area-inset-top));left:12px;width:min(260px,calc(100vw - 150px))}
+#info h1{margin:0;font-size:22px;line-height:1.05;font-weight:700}
+#info .sub{color:var(--soft);font-size:13px;margin-top:2px}
+.bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .4s}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--soft)}
+.row b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+#score{top:max(12px,env(safe-area-inset-top));right:12px;text-align:right;min-width:112px}
+#score .big{font-size:30px;font-weight:700;line-height:1}
+#score .lab{font-size:13px;color:var(--soft)}
+#toast{left:50%;top:max(96px,calc(env(safe-area-inset-top) + 96px));transform:translateX(-50%);opacity:0;transition:opacity .3s;font-size:16px;text-align:center;white-space:nowrap}
+#toast.on{opacity:1}
+#hint{left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);text-align:center;width:max-content;max-width:calc(100vw - 24px)}
+#intro{position:fixed;inset:0;display:grid;place-items:center;z-index:5;background:rgba(10,16,32,.35);cursor:pointer}
+#intro .card{text-align:center;max-width:340px;margin:16px;padding:22px 24px}
+#intro h2{margin:0 0 6px;font-size:32px;line-height:1.05}
+#intro p{margin:6px 0;color:var(--soft);font-size:15px}
+#intro button{margin-top:12px;font:700 18px "Pixelify Sans",monospace;padding:10px 22px;min-height:44px;border:0;border-radius:12px;background:var(--accent);color:#fff;cursor:pointer}
+#intro button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#stick,#jump{position:fixed;z-index:3;display:none;touch-action:none}
+.touch #stick,.touch #jump{display:block}
+.touch #hint{display:none}
+#stick{left:22px;bottom:max(26px,env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.6)}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 10px rgba(0,0,0,.25)}
+#jump{right:24px;bottom:max(40px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:0;background:var(--accent);color:#fff;font:700 16px "Pixelify Sans",monospace;box-shadow:0 5px 16px rgba(0,0,0,.3)}
+#err{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:#8fd3ff;z-index:9}
+@media(max-width:600px){#info h1{font-size:18px}#score .big{font-size:24px}#score{min-width:92px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div class="hud card" id="info">
+  <h1 id="i-name">Nib the Wisp</h1>
+  <div class="sub" id="i-sub">sample pet</div>
+  <div class="bar"><i id="i-bar" style="width:0"></i></div>
+  <div class="row"><span id="i-next">To Sprout</span><b id="i-left">0</b></div>
+  <div class="row"><span>Typed</span><b id="i-chars">0</b></div>
+  <div class="row"><span>Energy</span><b id="i-energy">100%</b></div>
+  <div class="row"><span>Streak</span><b id="i-streak">0d</b></div>
+</div>
+
+<div class="hud card" id="score"><div class="big" id="s-n">0</div><div class="lab">letters eaten</div></div>
+<div class="hud card" id="toast"></div>
+<div class="hud" id="hint">WASD / arrows to walk · space to jump · drag to look</div>
+
+<div id="stick"><div id="knob"></div></div>
+<button id="jump" aria-label="Jump">JUMP</button>
+
+<div id="intro">
+  <div class="card">
+    <h2 id="intro-t">Nib's Island</h2>
+    <p id="intro-p">Your pet's home, in three dimensions.</p>
+    <p>Gather the floating letters. Visit the ring of pedestals to see every stage it can grow into.</p>
+    <button id="go">Wake up</button>
+  </div>
+</div>
+
+<div id="err"><p>The 3D engine could not load. Check your connection and reload the page.</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+"use strict";
+if (!window.THREE) { document.getElementById("err").style.display = "grid"; throw new Error("three missing"); }
+
+/* ---------- the pet's numbers: same token pet.py share writes ---------- */
+const STAGES = [[0,"Egg"],[500,"Wisp"],[2000,"Sprout"],[8000,"Critter"],[25000,"Beast"],[75000,"Sage"],[200000,"Mythic"]];
+function decode(hash) {
+  const raw = (hash || "").replace(/^#/, "");
+  if (!raw) return null;
+  try {
+    let b = raw.replace(/-/g, "+").replace(/_/g, "/");
+    while (b.length % 4) b += "=";
+    const a = JSON.parse(atob(b));
+    return { name: String(a[0] || "Nib").slice(0, 24), chars: +a[1] || 0, words: +a[2] || 0,
+      prompts: +a[3] || 0, vocab: +a[4] || 0, lastFed: +a[5] || 0, streak: +a[6] || 0,
+      best: +a[7] || 0, born: +a[8] || 0 };
+  } catch (e) { return null; }
+}
+const DEMO = { name: "Nib", chars: 3420, words: 610, prompts: 31, vocab: 402,
+  lastFed: Date.now() / 1000 - 3600 * 5, streak: 4, best: 4, born: Date.now() / 1000 - 86400 * 6, demo: true };
+let pet = decode(location.hash) || DEMO;
+
+const stageIndex = c => { let i = 0; STAGES.forEach((s, k) => { if (c >= s[0]) i = k; }); return i; };
+const stageProgress = c => { const i = stageIndex(c); return i + 1 >= STAGES.length ? 1 : (c - STAGES[i][0]) / (STAGES[i + 1][0] - STAGES[i][0]); };
+const energy = () => pet.lastFed ? Math.max(0, Math.min(100, 100 - Math.max(0, (Date.now() / 1000 - pet.lastFed) / 3600) * 2)) : 0;
+const commas = n => Math.round(n).toLocaleString("en-US");
+
+/* ---------- pixel art from the phone view, extruded into voxels ---------- */
+const ART = [
+  ["...####...","..######..",".########.",".###.####.",".##.#####.",".###.####.",".########.",".########.",".########.","..######..","...####..."],
+  ["....####....","..########..",".##########.","############","###o####o###","############","############","############",".##########.","..########..","....####...."],
+  ["......##......",".....###......","....####......","......##......","...########...","..##########..",".############.","##############","####o####o####","##############","##############","##############",".############.","..##########..","...########..."],
+  ["..##........##..","..###......###..","..####....####..","...##########...","..############..",".##############.","################","####o######o####","################","################","################",".##############.","..############..","...##########..."],
+  ["##................##","###..............###",".###............###.","..####........####..","...##############...","..################..",".##################.","####################","#####o########o#####","####################","####################","####################","####################","####################",".##################.","..################..","...##############...","....############...."],
+  ["....##############....","......................",".....############.....","...################...","..##################..",".####################.","######################","######o########o######","######################","######################","######################","######################","######################","######################","######################",".####################.","..##################..","...################...","....##############....",".....############....."],
+  ["##......................##","###....................###","####..................####","#####....########....#####","#####..############..#####","#####.##############.#####","##########################","#########o######o#########","##########################","#####.##############.#####","####..##############..####","......##############......","......##############......","......##############......","......##############......","......##############......",".......############.......","........##########........",".........########.........","..........######.........."]
+];
+const COLORS = ["#f4e9d8","#9fd8ff","#4fc9c0","#ffb35c","#ff7a5c","#b99cff","#ffd84a"];
+
+// Each filled pixel becomes a column of voxels whose depth follows how far
+// it sits from the silhouette's edge, so the flat sprite rounds into a body.
+function voxels(rows) {
+  const h = rows.length, w = rows[0].length, out = [];
+  const filled = (x, y) => y >= 0 && y < h && x >= 0 && x < w && rows[y][x] !== ".";
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!filled(x, y)) continue;
+    let e = 99;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      let n = 0, cx = x + dx, cy = y + dy;
+      while (filled(cx, cy)) { n++; cx += dx; cy += dy; }
+      e = Math.min(e, n);
+    }
+    const half = Math.max(1, Math.min(Math.ceil(w / 5), Math.round(Math.sqrt(e + 1) * 1.5)));
+    for (let z = -half; z < half; z++) out.push({ x: x - w / 2 + .5, y: h - 1 - y, z: z + .5, eye: rows[y][x] === "o" && z === half - 1 });
+  }
+  return { list: out, w, h };
+}
+
+function buildPet(idx, voxel, color, opts) {
+  opts = opts || {};
+  const g = new THREE.Group(), v = voxels(ART[idx]);
+  const geo = new THREE.BoxGeometry(voxel, voxel, voxel);
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: !!opts.ghost, opacity: opts.ghost ? .35 : 1 });
+  const mesh = new THREE.InstancedMesh(geo, mat, v.list.length);
+  const m = new THREE.Matrix4(), body = new THREE.Color(color), dark = new THREE.Color("#1d2433");
+  const legH = idx === 0 ? 0 : voxel * 2.2;
+  v.list.forEach((p, i) => {
+    m.makeTranslation(p.x * voxel, p.y * voxel + voxel / 2 + legH, p.z * voxel + (p.eye ? voxel * .25 : 0));
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, p.eye && !opts.ghost ? dark : body);
+  });
+  mesh.castShadow = !opts.ghost;
+  g.add(mesh);
+  g.userData.legs = [];
+  if (idx > 0) {
+    const legGeo = new THREE.BoxGeometry(voxel * 1.6, legH, voxel * 1.6);
+    legGeo.translate(0, -legH / 2, 0);
+    const legMat = new THREE.MeshLambertMaterial({ color: body.clone().multiplyScalar(.7), transparent: !!opts.ghost, opacity: opts.ghost ? .35 : 1 });
+    for (const s of [-1, 1]) {
+      const leg = new THREE.Mesh(legGeo, legMat);
+      leg.position.set(s * v.w * voxel * .2, legH, 0);
+      leg.castShadow = !opts.ghost;
+      g.add(leg); g.userData.legs.push(leg);
+    }
+  }
+  g.userData.height = v.h * voxel + legH;
+  g.userData.radius = v.w * voxel / 2;
+  return g;
+}
+
+/* ---------- scene ---------- */
+const host = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, 1, .1, 400);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x4a6a3a, .7);
+const sun = new THREE.DirectionalLight(0xffffff, .9);
+sun.position.set(18, 30, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 80 });
+scene.add(hemi, sun);
+
+let seed = 7;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const lam = c => new THREE.MeshLambertMaterial({ color: c });
+const ISLAND = 20;
+
+const grass = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND, ISLAND - 1, 1.2, 56), lam("#79c76a"));
+grass.position.y = -.6; grass.receiveShadow = true;
+const rock = new THREE.Mesh(new THREE.ConeGeometry(ISLAND - 1, 14, 56), lam("#8a6a52"));
+rock.position.y = -8.2; rock.rotation.x = Math.PI;
+const sand = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND + 1.2, ISLAND + 1.2, .6, 56), lam("#f1dca4"));
+sand.position.y = -1.3; sand.receiveShadow = true;
+const water = new THREE.Mesh(new THREE.CircleGeometry(160, 64), new THREE.MeshLambertMaterial({ color: "#3fa3d9", transparent: true, opacity: .85 }));
+water.rotation.x = -Math.PI / 2; water.position.y = -1.5;
+scene.add(grass, rock, sand, water);
+
+// trees and rocks, kept off the pedestal ring and the middle
+const blockers = [];
+for (let n = 0; n < 34; n++) {
+  const a = rand() * Math.PI * 2, r = 3 + rand() * (ISLAND - 5);
+  if (Math.abs(r - 12) < 2.6 || r < 4.5) continue;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const t = new THREE.Group();
+  if (rand() < .72) {
+    const hgt = 1.6 + rand() * 1.6;
+    const trunk = new THREE.Mesh(new THREE.BoxGeometry(.4, hgt, .4), lam("#7a5236"));
+    trunk.position.y = hgt / 2;
+    const top = new THREE.Mesh(new THREE.ConeGeometry(1.1 + rand() * .5, 2.4, 6), lam(rand() < .5 ? "#3f9b54" : "#4fae5c"));
+    top.position.y = hgt + 1;
+    trunk.castShadow = top.castShadow = true;
+    t.add(trunk, top);
+    blockers.push({ x, z, r: .7 });
+  } else {
+    const s = .5 + rand() * .7;
+    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), lam("#a7a9b4"));
+    stone.position.y = s * .5; stone.castShadow = true;
+    t.add(stone);
+    blockers.push({ x, z, r: s + .2 });
+  }
+  t.position.set(x, 0, z);
+  scene.add(t);
+}
+
+// clouds
+const clouds = [];
+for (let n = 0; n < 8; n++) {
+  const c = new THREE.Group(), white = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .9 });
+  for (let k = 0; k < 4; k++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2 + rand() * 2, 1 + rand(), 1.6 + rand()), white);
+    b.position.set(k * 1.4 - 2, rand() * .6, rand() - .5);
+    c.add(b);
+  }
+  c.position.set(rand() * 120 - 60, 14 + rand() * 8, rand() * 120 - 60);
+  scene.add(c); clouds.push(c);
+}
+
+// stars for the night sky
+const starGeo = new THREE.BufferGeometry(), sp = [];
+for (let n = 0; n < 500; n++) {
+  const th = rand() * Math.PI * 2, ph = rand() * Math.PI * .45, R = 150;
+  sp.push(Math.cos(th) * Math.sin(ph) * R, Math.cos(ph) * R, Math.sin(th) * Math.sin(ph) * R);
+}
+starGeo.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: .8, transparent: true, opacity: 0 }));
+scene.add(stars);
+
+function labelTexture(text, bg, fg, w, h, font) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  if (bg) { g.fillStyle = bg; g.beginPath(); g.roundRect ? g.roundRect(4, 4, w - 8, h - 8, 18) : g.rect(4, 4, w - 8, h - 8); g.fill(); }
+  g.fillStyle = fg; g.font = font; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(text, w / 2, h / 2 + 4);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+
+/* ---------- pedestals: every life stage in a ring ---------- */
+const pedestals = [];
+function buildPedestals() {
+  pedestals.forEach(p => scene.remove(p.group));
+  pedestals.length = 0;
+  for (let k = blockers.length - 1; k >= 0; k--) if (blockers[k].ped) blockers.splice(k, 1);
+  const reached = stageIndex(pet.chars);
+  STAGES.forEach(([need, name], i) => {
+    const a = i / STAGES.length * Math.PI * 2 - Math.PI / 2;
+    const x = Math.cos(a) * 12, z = Math.sin(a) * 12;
+    const grp = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, .8, 8), lam(i <= reached ? "#f1dca4" : "#b7b9c4"));
+    base.position.y = .4; base.castShadow = base.receiveShadow = true;
+    const figure = buildPet(i, .07, i <= reached ? COLORS[i] : "#9aa0b4", { ghost: i > reached });
+    figure.position.y = .8;
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: labelTexture(i <= reached ? name : "?  " + commas(need), "rgba(29,36,51,.78)", "#fff", 256, 72, "700 34px 'Pixelify Sans', monospace"), depthTest: false }));
+    tag.scale.set(2.2, .62, 1);
+    tag.position.y = .8 + figure.userData.height + .7;
+    grp.add(base, figure, tag);
+    grp.position.set(x, 0, z);
+    grp.lookAt(0, 0, 0);
+    scene.add(grp);
+    blockers.push({ x, z, r: 1.3, ped: true });
+    pedestals.push({ group: grp, figure, x, z, i, name, need });
+  });
+}
+
+/* ---------- letters to gather ---------- */
+const ABC = "abcdefghijklmnopqrstuvwxyz";
+const letters = [];
+function placeLetter(L) {
+  for (let tries = 0; tries < 40; tries++) {
+    const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * (ISLAND - 3);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (blockers.every(b => Math.hypot(b.x - x, b.z - z) > b.r + 1)) { L.sprite.position.set(x, 1.2, z); break; }
+  }
+  const ch = ABC[Math.random() * 26 | 0];
+  L.sprite.material.map && L.sprite.material.map.dispose();
+  L.sprite.material.map = labelTexture(ch, "#fffaf0", "#ff7a3d", 128, 128, "700 84px 'Pixelify Sans', monospace");
+  L.sprite.material.needsUpdate = true;
+  L.phase = Math.random() * 6;
+}
+
+/* ---------- the pet itself ---------- */
+let hero = null, zzz = null;
+const state = { x: 0, z: 3, y: 0, vy: 0, yaw: Math.PI, walk: 0, moving: false, eaten: 0 };
+function petVoxel() { const i = stageIndex(pet.chars); return .1 + i * .008 + stageProgress(pet.chars) * .02; }
+function buildHero() {
+  if (hero) scene.remove(hero);
+  hero = buildPet(stageIndex(pet.chars), petVoxel(), COLORS[stageIndex(pet.chars)]);
+  scene.add(hero);
+  if (!zzz) {
+    zzz = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture("z Z", null, "#ffffff", 128, 64, "700 44px 'Pixelify Sans', monospace"), transparent: true, depthTest: false }));
+    zzz.scale.set(1.2, .6, 1); scene.add(zzz);
+  }
+}
+
+/* ---------- HUD ---------- */
+const $ = id => document.getElementById(id);
+function renderHud() {
+  const i = stageIndex(pet.chars), nxt = STAGES[i + 1], e = energy();
+  $("i-name").textContent = pet.name + " the " + STAGES[i][1];
+  $("i-sub").textContent = pet.demo ? "sample pet · run pet.py world for yours" : commas(pet.prompts) + " prompts · " + commas(pet.vocab) + " words known";
+  $("i-bar").style.width = (stageProgress(pet.chars) * 100).toFixed(1) + "%";
+  $("i-next").textContent = nxt ? "To " + nxt[1] : "Fully grown";
+  $("i-left").textContent = nxt ? commas(nxt[0] - pet.chars) : "—";
+  $("i-chars").textContent = commas(pet.chars);
+  $("i-energy").textContent = Math.round(e) + "%";
+  $("i-streak").textContent = pet.streak + "d";
+  $("intro-t").textContent = pet.name + "'s Island";
+}
+let toastTimer = 0;
+function toast(msg) { $("toast").textContent = msg; $("toast").classList.add("on"); toastTimer = 2200; }
+
+/* ---------- input ---------- */
+const keys = {};
+const stick = { x: 0, y: 0, id: null };
+let yaw = Math.PI, pitch = .42, drag = null, started = false, wantJump = false;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (e.code === "Space") { e.preventDefault(); wantJump = true; }
+  if (!started && (e.code === "Enter" || e.code === "Space")) start();
+});
+addEventListener("keyup", e => { keys[e.code] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+
+renderer.domElement.addEventListener("pointerdown", e => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  yaw -= (e.clientX - drag.x) * .008;
+  pitch = Math.max(.12, Math.min(1.2, pitch + (e.clientY - drag.y) * .005));
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+renderer.domElement.addEventListener("pointerup", () => { drag = null; });
+
+const stickEl = $("stick"), knob = $("knob");
+function stickMove(e) {
+  const r = stickEl.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const len = Math.hypot(dx, dy), max = 42;
+  if (len > max) { dx *= max / len; dy *= max / len; }
+  stick.x = dx / max; stick.y = dy / max;
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+}
+stickEl.addEventListener("pointerdown", e => { e.preventDefault(); stick.id = e.pointerId; stickEl.setPointerCapture(e.pointerId); stickMove(e); });
+stickEl.addEventListener("pointermove", e => { if (stick.id === e.pointerId) stickMove(e); });
+const stickEnd = () => { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ""; };
+stickEl.addEventListener("pointerup", stickEnd);
+stickEl.addEventListener("pointercancel", stickEnd);
+$("jump").addEventListener("pointerdown", e => { e.preventDefault(); wantJump = true; });
+
+function start() { if (started) return; started = true; $("intro").style.display = "none"; renderer.domElement.focus && renderer.domElement.focus(); }
+$("go").addEventListener("click", e => { e.stopPropagation(); start(); });
+$("intro").addEventListener("click", start);
+
+/* ---------- loop ---------- */
+const sky = { day: new THREE.Color("#8fd3ff"), dusk: new THREE.Color("#f0a27a"), night: new THREE.Color("#141a3a") };
+function applySky() {
+  const e = energy();
+  const c = e >= 45 ? sky.day.clone().lerp(sky.dusk, Math.max(0, (75 - e) / 30) * .5)
+          : e >= 15 ? sky.dusk.clone().lerp(sky.night, (45 - e) / 30) : sky.night.clone();
+  scene.background = c;
+  scene.fog = new THREE.Fog(c, 60, 170);
+  document.body.style.background = "#" + c.getHexString();
+  const lit = Math.max(.25, Math.min(1, e / 70));
+  sun.intensity = .25 + .7 * lit; hemi.intensity = .35 + .4 * lit;
+  sun.color.set(e < 45 ? "#ffd2a8" : "#ffffff");
+  stars.material.opacity = Math.max(0, (45 - e) / 30);
+}
+
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+
+let last = performance.now(), nearPed = -1, t = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+  const e = energy(), sleepy = e < 15;
+  const speed = (sleepy ? 2.2 : 4.2) + stageIndex(pet.chars) * .15;
+
+  // movement relative to where the camera looks
+  let ix = 0, iz = 0;
+  if (started) {
+    if (keys.KeyW || keys.ArrowUp) iz -= 1;
+    if (keys.KeyS || keys.ArrowDown) iz += 1;
+    if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+    if (keys.KeyD || keys.ArrowRight) ix += 1;
+    if (keys.KeyQ) yaw += dt * 1.8;
+    if (keys.KeyE) yaw -= dt * 1.8;
+    ix += stick.x; iz += stick.y;
+  }
+  const len = Math.hypot(ix, iz);
+  state.moving = len > .1;
+  if (state.moving) {
+    ix /= Math.max(1, len); iz /= Math.max(1, len);
+    const s = Math.sin(yaw), c = Math.cos(yaw);
+    const mx = ix * c + iz * s, mz = -ix * s + iz * c;
+    let nx = state.x + mx * speed * dt, nz = state.z + mz * speed * dt;
+    const pr = hero.userData.radius * .8;
+    for (const b of blockers) {
+      const d = Math.hypot(nx - b.x, nz - b.z), min = b.r + pr;
+      if (d < min && d > 0) { nx = b.x + (nx - b.x) / d * min; nz = b.z + (nz - b.z) / d * min; }
+    }
+    const rr = Math.hypot(nx, nz), lim = ISLAND - 1 - pr;
+    if (rr > lim) { nx *= lim / rr; nz *= lim / rr; }
+    state.x = nx; state.z = nz;
+    const target = Math.atan2(mx, mz);
+    let diff = target - state.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    state.yaw += diff * Math.min(1, dt * 10);
+    state.walk += dt * speed * 2.2;
+  }
+  if (wantJump && started && state.y <= 0) state.vy = 7.5 + stageIndex(pet.chars) * .2;
+  wantJump = false;
+  state.vy -= 22 * dt; state.y = Math.max(0, state.y + state.vy * dt);
+  if (state.y === 0) state.vy = Math.max(0, state.vy);
+
+  const idx = stageIndex(pet.chars);
+  const bob = state.moving && state.y === 0 && !reduce ? Math.abs(Math.sin(state.walk)) * .12 : 0;
+  const breathe = reduce ? 1 : 1 + Math.sin(t * (sleepy ? 1.2 : 2.4)) * .025;
+  hero.position.set(state.x, state.y + bob, state.z);
+  hero.rotation.y = state.yaw;
+  hero.scale.set(1, breathe, 1);
+  if (idx === 0 && !reduce) hero.rotation.z = state.moving ? Math.sin(state.walk * 1.5) * .15 : Math.sin(t * 2) * .04;
+  hero.userData.legs.forEach((leg, k) => { leg.rotation.x = state.moving && state.y === 0 ? Math.sin(state.walk + k * Math.PI) * .7 : 0; });
+  zzz.visible = sleepy && !state.moving;
+  zzz.position.set(state.x + .5, hero.userData.height + .5 + Math.sin(t * 1.5) * .15, state.z);
+
+  // letters
+  letters.forEach(L => {
+    L.sprite.position.y = 1.2 + (reduce ? 0 : Math.sin(t * 2 + L.phase) * .25);
+    if (Math.hypot(L.sprite.position.x - state.x, L.sprite.position.z - state.z) < hero.userData.radius + .6 && state.y < 2) {
+      state.eaten++; $("s-n").textContent = state.eaten;
+      if (state.eaten % 10 === 0) toast(pet.name + " has eaten " + state.eaten + " letters. Yum.");
+      placeLetter(L);
+    }
+  });
+
+  // pedestals
+  let near = -1;
+  pedestals.forEach(p => {
+    if (!reduce) p.figure.rotation.y = t * .6;
+    if (Math.hypot(p.x - state.x, p.z - state.z) < 3) near = p.i;
+  });
+  if (near !== nearPed && near >= 0) {
+    const p = pedestals[near], reached = idx >= near;
+    toast(reached ? (near === idx ? "This is you: " + p.name : p.name + " — outgrown") : p.name + " — " + commas(p.need - pet.chars) + " more characters");
+  }
+  nearPed = near;
+  if (toastTimer > 0 && (toastTimer -= dt * 1000) <= 0) $("toast").classList.remove("on");
+
+  clouds.forEach(c => { c.position.x += dt * .6; if (c.position.x > 70) c.position.x = -70; });
+
+  // follow camera
+  const dist = 6 + hero.userData.height * 2.6;
+  const look = new THREE.Vector3(state.x, hero.userData.height * .6, state.z);
+  if (!started) yaw += dt * .15;
+  camera.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * dist, look.y + Math.sin(pitch) * dist, look.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+  camera.lookAt(look);
+  sun.position.set(state.x + 18, 30, state.z + 12); sun.target.position.set(state.x, 0, state.z); sun.target.updateMatrixWorld();
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+function rebuild() {
+  buildPedestals(); buildHero(); renderHud(); applySky();
+}
+addEventListener("hashchange", () => { pet = decode(location.hash) || DEMO; rebuild(); });
+setInterval(() => { renderHud(); applySky(); }, 60000);
+
+rebuild();
+for (let n = 0; n < 18; n++) {
+  const L = { sprite: new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true })), phase: 0 };
+  L.sprite.scale.set(.8, .8, 1);
+  scene.add(L.sprite); placeLetter(L); letters.push(L);
+}
+resize();
+requestAnimationFrame(frame);
+document.fonts && document.fonts.ready.then(() => { buildPedestals(); });
+}
+</script>
+</body>
+</html>

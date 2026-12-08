@@ -317,6 +317,14 @@ class TestCli(unittest.TestCase):
         text = pet.one_liner(state, result)
         self.assertIn("evolved into a Wisp", text)
 
+    def test_world_prints_a_link_to_the_island(self):
+        import contextlib
+        pet.save_state(dict(pet.new_state(), prompts=3, chars=900))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(pet.main(["world"]), 0)
+        self.assertIn(pet.WORLD_URL + "#", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

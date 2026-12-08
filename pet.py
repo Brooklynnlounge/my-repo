@@ -28,6 +28,7 @@ from pathlib import Path
 STATE_VERSION = 1
 VOCAB_CAP = 3000
 PHONE_URL = "https://claude.ai/code/artifact/9f820d91-c13d-429a-aa02-7b39ce41b5b1"
+WORLD_URL = "https://claude.ai/artifact/T3yX1ttrEECaBoYRkPUiqR"
 ENERGY_DRAIN_PER_HOUR = 2.0
 WORD_RE = re.compile(r"[a-z][a-z0-9'-]*")
 
@@ -595,6 +596,18 @@ def cmd_share(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_world(args: argparse.Namespace) -> int:
+    state = load_state()
+    url = share_url(state, args.url)
+    if not state.get("prompts"):
+        print("Nothing has fed your pet yet, so its island holds an empty egg.\n")
+    print(f"{state.get('name', 'Nib')}'s island, in 3D - open in a browser:\n")
+    print(url)
+    print("\nWalk it around, gather letters, and visit the pedestals to see every"
+          "\nstage it can grow into. Like share, the link is a snapshot.")
+    return 0
+
+
 def cmd_install(args: argparse.Namespace) -> int:
     script = Path(__file__).resolve()
     print(edit_settings(settings_file(args.project), script, install=True))
@@ -633,6 +646,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("share", help="get a link to view your pet on your phone")
     p.add_argument("--url", default=PHONE_URL, help="use a different viewer page")
     p.set_defaults(func=cmd_share)
+
+    p = sub.add_parser("world", help="get a link to your pet's 3D island")
+    p.add_argument("--url", default=WORLD_URL, help="use a different world page")
+    p.set_defaults(func=cmd_world)
 
     p = sub.add_parser("install", help="add the hook to your Claude Code settings")
     p.add_argument("--project", action="store_true",
