@@ -51,7 +51,7 @@ body{font:16px/1.4 "Pixelify Sans",ui-monospace,Menlo,monospace;color:var(--ink)
 #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 10px rgba(0,0,0,.25)}
 #jump{right:24px;bottom:max(40px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:0;background:var(--accent);color:#fff;font:700 16px "Pixelify Sans",monospace;box-shadow:0 5px 16px rgba(0,0,0,.3)}
 #err{position:fixed;inset:0;display:none;place-items:center;padding:24px;text-align:center;background:#8fd3ff;z-index:9}
-@media(max-width:600px){#info h1{font-size:18px}#score .big{font-size:24px}#score{min-width:92px}}
+@media(max-width:600px){#info h1{font-size:18px}#info{padding:10px 12px}#score .big{font-size:24px}#score{min-width:92px}#toast{top:auto;bottom:max(170px,calc(env(safe-area-inset-bottom) + 170px));font-size:14px;white-space:normal;width:max-content;max-width:calc(100vw - 32px)}}
 </style>
 </head>
 <body>
