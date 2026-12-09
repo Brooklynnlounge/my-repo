@@ -46,5 +46,5 @@ def to_markdown(r: Resolution) -> str:
         out += ["", "## Assumptions (guesses to confirm)"]
         out += [f"- {a}" for a in r.assumptions]
 
-    out += ["", "## Reply to the customer", "", r.customer_reply, ""]
+    out += ["", "## Email to the customer", "", r.customer_reply, ""]
     return "\n".join(out)

@@ -13,7 +13,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from m365_concierge.prompts import _system_prompt_body, load_playbooks  # noqa: E402
+from m365_concierge.prompts import PLAYBOOK_DIR, PLAYBOOK_KEYWORDS, _system_prompt_body  # noqa: E402
 
 
 def as_script_json(value) -> str:
@@ -24,7 +24,8 @@ def as_script_json(value) -> str:
 def build() -> pathlib.Path:
     template = (ROOT / "web" / "template.html").read_text(encoding="utf-8")
     samples = json.loads((ROOT / "samples" / "tickets.json").read_text(encoding="utf-8"))
-    knowledge = {"system": _system_prompt_body(), "playbooks": load_playbooks()}
+    playbooks = {p.stem: p.read_text(encoding="utf-8").strip() for p in sorted(PLAYBOOK_DIR.glob("*.md"))}
+    knowledge = {"system": _system_prompt_body(), "playbooks": playbooks, "keywords": PLAYBOOK_KEYWORDS}
     page = template.replace("/*__KNOWLEDGE__*/", as_script_json(knowledge)).replace(
         "/*__SAMPLES__*/", as_script_json([{"id": s["id"], "ticket": s["ticket"]} for s in samples])
     )

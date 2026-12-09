@@ -13,7 +13,7 @@ import os
 # maxTokenBudget caps search-result size so one research turn doesn't flood context
 # (https://learn.microsoft.com/training/support/mcp-best-practices).
 LEARN_MCP_URL = os.environ.get(
-    "M365_AGENT_LEARN_MCP_URL", "https://learn.microsoft.com/api/mcp?maxTokenBudget=4000"
+    "M365_AGENT_LEARN_MCP_URL", "https://learn.microsoft.com/api/mcp?maxTokenBudget=2000"
 )
 
 # Microsoft Release Communications MCP Server: the data behind the Microsoft 365
@@ -40,14 +40,14 @@ COMMUNITY_DOMAINS = [
 ]
 
 
-def mcp_servers(include_roadmap: bool = True) -> list[dict]:
+def mcp_servers(include_roadmap: bool = False) -> list[dict]:
     servers = [{"type": "url", "url": LEARN_MCP_URL, "name": "microsoft-learn"}]
     if include_roadmap:
         servers.append({"type": "url", "url": ROADMAP_MCP_URL, "name": "m365-roadmap"})
     return servers
 
 
-def server_tools(include_roadmap: bool = True, include_community: bool = False) -> list[dict]:
+def server_tools(include_roadmap: bool = False, include_community: bool = False) -> list[dict]:
     """Server-side tools: they run on Anthropic's side, so no local code executes them."""
     domains = FIRST_PARTY_DOMAINS + (COMMUNITY_DOMAINS if include_community else [])
     tools: list[dict] = [
@@ -55,13 +55,16 @@ def server_tools(include_roadmap: bool = True, include_community: bool = False) 
         {
             "type": "web_search_20260318",
             "name": "web_search",
-            "max_uses": 8,
+            "max_uses": 3,
             "allowed_domains": domains,
         },
         {
             "type": "web_fetch_20260318",
             "name": "web_fetch",
-            "max_uses": 6,
+            "max_uses": 2,
+            # A whole Learn article can run past 20,000 tokens; the fix is usually
+            # near the top. GUESS: 6,000 is enough for most troubleshooting pages.
+            "max_content_tokens": 6000,
             "allowed_domains": domains,
         },
     ]

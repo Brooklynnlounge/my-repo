@@ -80,7 +80,7 @@ class Resolution(BaseModel):
         description="Only Microsoft pages that appeared in the research notes."
     )
     customer_reply: str = Field(
-        description="A short, friendly reply the engineer can send to the customer."
+        description="A professional, empathetic customer-facing email the engineer can send as is."
     )
     confidence: Level
     assumptions: List[str] = Field(

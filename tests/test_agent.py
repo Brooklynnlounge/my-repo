@@ -86,30 +86,54 @@ def parsed_ok():
     return NS(parsed_output=r, stop_reason="end_turn", stop_details=None, content=[])
 
 
-def test_resolve_happy_path_researches_structures_and_checks_links():
+def test_default_is_one_cheap_call_with_link_check():
     search = {"type": "web_search_tool_result",
               "content": [{"url": "https://support.microsoft.com/b"}]}
-    client, msgs = fake_client([message([search, text("Notes: likely new tenant.")])], parsed_ok())
+    answer = "Fix it [1].\n\n[1] https://support.microsoft.com/b\n[2] https://learn.microsoft.com/made-up"
+    client, msgs = fake_client([message([search, text(answer)])], parsed_ok())
 
-    result = Concierge(client=client).resolve("  mail bounces 550 5.7.708  ")
+    result = Concierge(client=client).resolve("  Outlook mail bounces 550 5.7.708  ")
 
-    assert result.resolution.product_area.value == "Exchange Online"
-    assert result.sources == ["https://support.microsoft.com/b"]
-    # The sample answer cites learn.microsoft.com/x, which research never saw.
-    assert result.unverified_links == ["https://learn.microsoft.com/x"]
-    assert "new tenant" in result.research_notes
+    assert result.resolution is None and msgs.parse_calls == []  # no second call
+    assert result.research_notes == answer
+    assert result.unverified_links == ["https://learn.microsoft.com/made-up"]
     call = msgs.stream_calls[0]
     assert call["model"] == "claude-opus-5-5"
+    assert call["output_config"] == {"effort": "low"}
     names = {t.get("name") or t.get("mcp_server_name") for t in call["tools"]}
-    assert {"web_search", "web_fetch", "microsoft-learn", "m365-roadmap"} <= names
-    assert {s["name"] for s in call["mcp_servers"]} == {"microsoft-learn", "m365-roadmap"}
+    assert names == {"web_search", "web_fetch", "microsoft-learn"}  # roadmap is opt-in
+    fetch = next(t for t in call["tools"] if t.get("name") == "web_fetch")
+    assert fetch["max_uses"] <= 2 and fetch["max_content_tokens"] <= 6000
     assert "mcp-client-2025-11-20" in call["betas"]
     assert call["fallbacks"] == "default"
-    # The playbooks and system prompt are in the research prompt.
-    assert "<playbook name=\"exchange-outlook\">" in call["system"]
+    # Only the matching playbook is sent, plus the shared system prompt.
+    assert '<playbook name="exchange-outlook">' in call["system"]
+    assert '<playbook name="teams">' not in call["system"]
     assert "Connect-MsolService" in call["system"]
-    content = msgs.parse_calls[0]["messages"][0]["content"]
-    assert "550 5.7.708" in content and "new tenant" in content
+
+
+def test_structured_uses_haiku():
+    client, msgs = fake_client([message([text("Notes: likely new tenant.")])], parsed_ok())
+    result = Concierge(client=client).resolve("mail bounces 550 5.7.708", structured=True)
+    assert result.resolution.product_area.value == "Exchange Online"
+    call = msgs.parse_calls[0]
+    assert call["model"] == "claude-haiku-5-5"
+    assert "fallbacks" not in call
+    assert "550 5.7.708" in call["messages"][0]["content"] and "new tenant" in call["messages"][0]["content"]
+
+
+def test_roadmap_opt_in():
+    client, msgs = fake_client([message([text("ok")])], parsed_ok())
+    Concierge(client=client, include_roadmap=True).resolve("Teams meeting bug")
+    assert {s["name"] for s in msgs.stream_calls[0]["mcp_servers"]} == {"microsoft-learn", "m365-roadmap"}
+
+
+def test_playbook_routing():
+    from m365_concierge.prompts import pick_playbooks
+    assert pick_playbooks("Teams desktop error caa20002") == ["teams"]
+    assert "entra-signin" in pick_playbooks("AADSTS50076 MFA required at sign-in")
+    assert pick_playbooks("everything is slow pls help") == ["00-intake"]
+    assert len(pick_playbooks("Outlook password prompt, OneDrive sync, Teams chat")) == 2
 
 
 def test_pause_turn_is_resumed():
@@ -165,13 +189,13 @@ def test_unparsed_output_raises():
     bad = NS(parsed_output=None, stop_reason="end_turn", stop_details=None, content=[])
     client, _ = fake_client([message([text("notes")])], bad)
     with pytest.raises(ConciergeError, match="structured"):
-        Concierge(client=client).resolve("ticket")
+        Concierge(client=client).resolve("ticket", structured=True)
 
 
 def test_markdown_render_includes_key_sections():
     md = to_markdown(Resolution.model_validate(SAMPLE_RESOLUTION))
     for heading in ["## Most likely fix", "## Troubleshooting steps", "## Escalation",
-                    "## References", "## Assumptions", "## Reply to the customer"]:
+                    "## References", "## Assumptions", "## Email to the customer"]:
         assert heading in md
     assert "Get-Mailbox -Identity user@contoso.com" in md
 

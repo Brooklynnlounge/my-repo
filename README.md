@@ -16,6 +16,38 @@ There are two ways to use it:
 - **Command-line app** (`python -m m365_concierge`): also researches live Microsoft
   documentation and checks the links in its answer.
 
+## Attaching files
+
+Both the web page and the command-line app read files with the ticket:
+
+| File | What is sent to Claude |
+|---|---|
+| Screenshots (PNG, JPEG, GIF, WebP; paste or drop them on the page) | the picture |
+| PDF | the text (page: scanned PDFs as pictures of the first pages; CLI: the PDF itself) |
+| Word (.docx), PowerPoint (.pptx) | the text, pulled out locally |
+| Exchange message traces and other logs (.csv, .txt, .log, .json) | the text; long logs cut to the header plus error lines |
+| Teams transcripts (.vtt, .srt, or the .docx download) | the text |
+| HAR files | only failed, slow or sign-in requests; headers, cookies, bodies and tokens removed |
+| Teams or screen recordings (web page only) | four still frames; audio is not transcribed, so attach the transcript too |
+
+Tokens, passwords and cookies are removed on your machine before anything is sent.
+
+```bash
+python -m m365_concierge -a screenshot.png -a message_trace.csv -a session.har
+```
+
+## Keeping token use low
+
+- One call per ticket by default: the answer is the research write-up itself. `--json`
+  adds a second call on the small Haiku model.
+- Only the one or two playbooks that match the ticket are sent, not all six.
+- Effort defaults to `low` (`--effort high` or the page's "Hard ticket" box for tough
+  cases). Research is capped at 3 searches and 2 page fetches of at most 6,000 tokens;
+  the Roadmap search is off unless you pass `--roadmap`.
+- The web page uses the everyday model at low effort and reuses an identical answer
+  for five minutes instead of asking again.
+- Logs and HAR files are trimmed to the lines that matter before they are sent.
+
 ## What the agent knows
 
 - `agent/system-prompt.md`: who the agent is, facts that are easy to get wrong
@@ -35,8 +67,8 @@ editing them, run `python scripts/build_web.py` to rebuild the web page.
    sites). If `M365_TENANT_ID`, `M365_CLIENT_ID` and `M365_CLIENT_SECRET` are set
    (an app registration with `ServiceHealth.Read.All`), it can also read that
    tenant's service health. See `m365_concierge/sources.py` and `service_health.py`.
-2. **Structure.** A second call turns the ticket and notes into a validated
-   `Resolution` (see `m365_concierge/schema.py`).
+2. **Structure (only with `--json`).** A second, cheap Haiku call turns the answer
+   into a validated `Resolution` (see `m365_concierge/schema.py`).
 3. **Link check.** Any link in the answer that never appeared in a research result
    is flagged so you can verify it before sharing (`m365_concierge/citations.py`).
 
@@ -58,11 +90,10 @@ Web search must be enabled for your organization in the Claude Console.
 ```bash
 python -m m365_concierge                  # paste the ticket, then Ctrl-D (Windows: Ctrl-Z, Enter)
 python -m m365_concierge --file ticket.txt
-python -m m365_concierge --json           # structured JSON instead of Markdown
-python -m m365_concierge --notes          # also show the raw research notes
+python -m m365_concierge --json           # structured JSON (adds one small Haiku call)
 python -m m365_concierge --no-research    # skip web research (faster, cheaper, less reliable)
 python -m m365_concierge --community      # also search community sites
-python -m m365_concierge --no-roadmap     # skip the Microsoft 365 Roadmap
+python -m m365_concierge --roadmap        # also search the Microsoft 365 Roadmap
 ```
 
 From Python:
