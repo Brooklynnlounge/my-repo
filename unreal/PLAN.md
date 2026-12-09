@@ -82,10 +82,11 @@ a halo for the mythic. `buildPet` in `world.html` has the shapes and colours.
 (dizzy stars), win (spin, with the crown popping on), lose (flop).
 
 **How to make them:**
-1. **First:** build them in Unreal from turned shapes (lathe-style meshes, or
-   spheres and capsules to start) with painted eyes and a lacquer material,
-   with squash and stretch done in code. Claude can do all
-   of this through the editor, and it gets the game playable.
+1. **First:** import the ready-made models in `unreal/models/`: Nib at all
+   seven stages, Pip, Tumble, Bram and the crown, as `.glb` files exported
+   straight from the browser game (see `unreal/models/README.md`). Give them a
+   lacquer material and do squash and stretch in code. Claude can do all of
+   this through the editor, and it gets the game playable.
 2. **Later, for polish:** proper models from Blender (Claude can write Blender
    scripts that turn the same profiles on a lathe), a stylised character pack from
    Fab (Epic's store; check its licence covers selling a game), or a freelance
@@ -149,8 +150,8 @@ time is saved.
 
 ## 5. Build plan
 
-1. **Greybox:** the Third Person template with a placeholder Nib, the
-   island, and the whole obstacle course working, with checkpoints and
+1. **Greybox:** the Third Person template with Nib from `unreal/models/`
+   (or a placeholder), the island, and the whole obstacle course working, with checkpoints and
    respawning. Playable start to finish.
 2. **Rivals:** three AI racers that run the course, jump the sweeper and time
    the sliders. Place and timer on screen, finish line, results screen.
@@ -175,7 +176,8 @@ Paste this into Claude Code on your computer, in the Unreal project folder:
 
 > I'm rebuilding my browser game Nib's Island in Unreal Engine 5. The design
 > and build plan are in `unreal/PLAN.md` in my my-repo repository, and the
-> original game is `world.html` in the same repository. Read both. The Unreal
+> original game is `world.html` in the same repository. Read both. The
+> characters are ready as .glb files in `unreal/models/`. The Unreal
 > editor is open with the NibsIsland project (Third Person template), connected
 > through unreal-mcp. Start with milestone 1, the greybox. Tell me before
 > anything that changes many assets at once, so I can save first, and stop
