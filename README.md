@@ -94,19 +94,28 @@ python3 pet.py world
 ```
 
 Your pet is its pixel sprite extruded into a rounded voxel body, sized by stage
-and by progress within it. Walk it around a floating island (WASD or arrows, an
-on-screen stick on phones), jump with space, and drag to turn the camera. It
-eats the floating letters it bumps into. A ring of seven pedestals shows every
-life stage: the ones you have reached are lit in colour, the rest are ghosts
-with the character count they need. The sky follows energy, from bright day to
-dusk to a starry night, and a faint pet dozes with a `z Z` over its head.
+and by progress within it. A menu opens first: pick a round, or just explore.
+Walk with WASD or the arrows (an on-screen stick on phones), or click or tap the
+ground to walk there; jump with space, dive with shift, and drag to turn the
+camera. Esc or the *Menu* button brings the menu back, and it has a sound
+switch. A ring of seven pedestals shows every life stage: the ones you have
+reached are lit in colour, the rest are ghosts with the character count they
+need. The sky follows energy, from bright day to dusk to a starry night, and a
+faint pet dozes with a `z Z` over its head.
 
-Off the island's north edge, an obstacle run stretches out over the sea. Walk
-under the START arch (or press R, or the *Obstacle run* button) to race three
-rival critters: zig-zag stepping stones, a spinning sweeper bar to jump, sliding
-platforms, a bounce pad and a field of tiles that drop away a moment after you
-step on them. Falling in the sea sends you back to the last checkpoint. Your
-place and time show as you run, and your best time is kept in the browser.
+Off the island's north edge, an **obstacle run** stretches out over the sea.
+Start it from the menu, by clicking the course, by walking under the START arch,
+or with R, and race three rival critters: zig-zag stepping stones, a spinning
+sweeper bar to jump, sliding platforms, a bounce pad and a field of tiles that
+drop away a moment after you step on them. Falling in the sea sends you back to
+the last checkpoint. Your place and time show as you run, and your best time is
+kept in the browser.
+
+**Letter storm** (from the menu, or T) is a 45-second scramble on the island:
+big letters fall from the sky, each with a shadow to dodge, and you race the
+rivals to eat the most. Gold letters count three, getting squashed drops two of
+yours, and the last ten seconds are a gold rush where every letter is gold. Win
+either round to earn a crown, which your pet then wears.
 
 ## How it grows
 
