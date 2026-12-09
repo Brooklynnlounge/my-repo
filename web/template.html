@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>M365 Concierge</title>
+<title>M365 Wahala Solver</title>
 <meta name="claude:search" content="A Microsoft 365 support desk tool: paste a customer ticket and Claude returns likely causes, ordered troubleshooting steps with PowerShell, the most likely fix, escalation guidance and a reply for the customer. A deep green intake panel with a large paste box sits above a white resolution sheet. Like a help desk triage console or a support runbook assistant.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -94,7 +94,7 @@ a{color:light-dark(#00634f,#9fe0c8)}
 </head>
 <body>
 <header class="intake band"><div class="wrap">
-  <h1>M365 Concierge</h1>
+  <h1>M365 Wahala Solver</h1>
   <p class="lead">Paste a customer's Microsoft 365 ticket. You'll get the likely cause, troubleshooting steps in order, when to escalate, and a reply for the customer.</p>
   <label for="ticket" class="note">Customer ticket</label>
   <textarea id="ticket" placeholder="Paste the ticket, email or error message here. You can also paste a screenshot. Leave out passwords and MFA codes."></textarea>
@@ -483,7 +483,7 @@ async function followUp() {
   const content = `${FOLLOW_RULES}\n${files ? "\n" + files + "\n" : ""}${note}\n<message>\n${text || "(see the attached files)"}\n</message>`;
   const names = ready.map(x => x.name).join(", ");
   bubble("You", esc(text || "") + (names ? `<div class="sub">Attached: ${esc(names)}</div>` : ""), "me");
-  const ai = bubble("Concierge", "Thinking...", "ai");
+  const ai = bubble("Wahala Solver", "Thinking...", "ai");
   const body = ai.querySelector(".body");
   ai.scrollIntoView({ behavior: "smooth", block: "nearest" });
   // To save tokens, send the ticket and first answer plus only the last three exchanges.
@@ -529,7 +529,7 @@ function buildDocXml() {
   const r = last, e = r.escalation || {}, P = [];
   const today = new Date(); const d = `${today.getDate()} ${today.toLocaleString("en-GB", { month: "long" })} ${today.getFullYear()}`;
   P.push(para("Microsoft 365 support case: proposed resolution", "Title"));
-  P.push(para(`Prepared ${d} with M365 Concierge, for review before it is sent to the customer.`, "Subtle"));
+  P.push(para(`Prepared ${d} with M365 Wahala Solver, for review before it is sent to the customer.`, "Subtle"));
   P.push(para(`Product area: ${r.product_area}   |   Severity: ${r.severity}   |   Confidence: ${r.confidence}   |   Known issue: ${r.known_issue}`));
   P.push(para("Summary", "Heading1"), para(r.summary));
   P.push(para("Customer ticket", "Heading1"), para(caseLog.ticket || "(no text; see the attached files)"));
@@ -552,7 +552,7 @@ function buildDocXml() {
     caseLog.followups.forEach((f, i) => {
       P.push(para(`Follow-up ${i + 1}: engineer`, "Heading2"), para(f.q || "(files only)"));
       if (f.files.length) P.push(para("Attached: " + f.files.join(", "), "Subtle"));
-      P.push(para(`Follow-up ${i + 1}: Concierge`, "Heading2"), mdToParas(f.a));
+      P.push(para(`Follow-up ${i + 1}: Wahala Solver`, "Heading2"), mdToParas(f.a));
     });
   }
   P.push(para("Email to the customer", "Heading1"), para(r.customer_reply));

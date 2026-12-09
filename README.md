@@ -1,4 +1,4 @@
-# M365 Concierge
+# M365 Wahala Solver
 
 Paste a Microsoft 365 customer ticket and get back a researched, structured
 resolution: likely causes, ordered troubleshooting steps (with PowerShell where
