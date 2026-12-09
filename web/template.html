@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>M365 Wahala Solver</title>
-<meta name="claude:search" content="A Microsoft 365 support desk tool: paste a customer ticket and Claude returns likely causes, ordered troubleshooting steps with PowerShell, the most likely fix, escalation guidance and a reply for the customer. A deep green intake panel with a large paste box sits above a white resolution sheet. Like a help desk triage console or a support runbook assistant.">
+<meta name="claude:search" content="A Microsoft 365 support desk tool: paste a customer ticket and Claude returns likely causes, ordered troubleshooting steps with PowerShell, the most likely fix, escalation guidance and a reply for the customer. A deep green intake panel with a large paste box sits above a white resolution sheet, with a history of past cases down the side and a follow-up chat. Like a help desk triage console, a support runbook assistant or a Copilot-style case chat.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -89,10 +90,40 @@ a{color:light-dark(#00634f,#9fe0c8)}
 .compose label.att{font-weight:600;cursor:pointer;color:light-dark(#00634f,#9fe0c8);min-height:44px;display:inline-flex;align-items:center}
 .fstatus{font-size:14px;color:var(--mute);min-height:1.4em}
 .fstatus.err{color:light-dark(#a3301d,#ffb4a6)}
+.app{display:grid;grid-template-columns:minmax(0,1fr)}
+.hist{background:light-dark(#eef3f1,#111b18);border-bottom:1px solid var(--line);padding:14px max(5vw,16px)}
+.hist h2{font-size:18px}
+.hhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hist .newb{background:var(--green);color:#fff;min-height:40px;font-size:15px;padding:0 14px}
+.htoggle{background:transparent;color:var(--ink);border:1px solid var(--line);min-height:40px;font-size:15px;padding:0 12px}
+.hbody{margin-top:12px}
+.hbody[hidden]{display:none}
+.hsearch{width:100%;font:16px Inter,sans-serif;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.cases{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:4px}
+.cases li{display:flex;align-items:stretch;border-radius:8px}
+.cases li.on{background:light-dark(#d9e8e2,#1d2d28)}
+.cases .open{flex:1;text-align:left;background:transparent;color:var(--ink);padding:8px 10px;min-height:44px;font-weight:500;font-size:15px;line-height:1.3}
+.cases .open small{display:block;color:var(--mute);font-weight:400;font-size:13px;margin-top:2px}
+.cases .del{background:transparent;color:var(--mute);min-height:44px;padding:0 10px;font-size:13px}
+.cases .del:hover{color:light-dark(#a3301d,#ffb4a6)}
+.hnote{font-size:13px;color:var(--mute);margin:10px 0 0}
+@media(min-width:1100px){.app{grid-template-columns:290px minmax(0,1fr)}.hist{position:sticky;top:0;height:100vh;overflow:auto;border-bottom:0;border-right:1px solid var(--line);padding:20px 14px}.htoggle{display:none}.hbody[hidden]{display:block}}
+.desk{margin-top:10px;font-size:14px;color:var(--mute)}
 @media(prefers-reduced-motion:no-preference){.fadein{animation:f .4s ease-out}@keyframes f{from{opacity:0;transform:translateY(6px)}to{opacity:1}}}
 </style>
 </head>
 <body>
+<div class="app">
+<nav class="hist" aria-label="Your cases">
+  <div class="hhead"><h2>Your cases</h2><button class="htoggle" id="htoggle" type="button" aria-expanded="false">Show</button><button class="newb" id="newcase" type="button">New ticket</button></div>
+  <div class="hbody" id="hbody" hidden>
+    <label for="hsearch" class="sr">Search your cases</label>
+    <input class="hsearch" id="hsearch" type="search" placeholder="Search cases, e.g. SharePoint">
+    <ul class="cases" id="cases"></ul>
+    <p class="hnote" id="hnote">Loading your cases...</p>
+  </div>
+</nav>
+<div class="maincol">
 <header class="intake band"><div class="wrap">
   <h1>M365 Wahala Solver</h1>
   <p class="lead">Paste a customer's Microsoft 365 ticket. You'll get the likely cause, troubleshooting steps in order, when to escalate, and a reply for the customer.</p>
@@ -135,6 +166,7 @@ a{color:light-dark(#00634f,#9fe0c8)}
     <div class="fstatus" id="fstatus" role="status" aria-live="polite"></div>
   </div>
 </div></section>
+</div></div>
 
 <script type="application/json" id="knowledge">/*__KNOWLEDGE__*/</script>
 <script type="application/json" id="sampledata">/*__SAMPLES__*/</script>
@@ -235,8 +267,9 @@ function render(r) {
       <button class="copy" type="button" data-copy="reply">Copy email</button></div>
     ${qs ? `<div class="card"><h2>Ask the customer</h2><ul class="plain">${qs}</ul></div>` : ""}
     <div class="card"><h2>References</h2>${refs ? `<ul class="plain">${refs}</ul>` : `<p class="sub">None. This page doesn't search Microsoft's documentation, so check steps marked unverified.</p>`}</div>
-    <div class="card"><h2>Send for review</h2><p class="sub">Download everything, follow-ups included, as a Word document to attach to an email. Or copy it as Markdown for a ticket note.</p><button class="copy" type="button" data-word="1">Download Word document</button> <button class="copy" type="button" data-copy="md">Copy as Markdown</button><p class="sub" data-wordmsg></p></div>
+    <div class="card"><h2>Send for review</h2><p class="sub">Download everything, follow-ups included, as a Word document to attach to an email. Or copy it as Markdown for a ticket note.</p><button class="copy" type="button" data-word="1">Download Word document</button> <button class="copy" type="button" data-copy="md">Copy as Markdown</button><p class="sub" data-wordmsg></p><div class="desk" id="deskslot"></div></div>
   </aside></div>`;
+  try { drawDesk(); } catch (e) {}
 }
 
 function toMarkdown(r) {
@@ -448,6 +481,7 @@ async function run() {
     last = r; render(r);
     turns = [{ role: "user", content: prompt }, { role: "assistant", content: res.text }];
     caseLog = { ticket, files: ready.map(x => `${x.name} (${x.note})`), followups: [] };
+    curId = null; saveCurrent(); autoSaveDesktop();
     $("thread").innerHTML = ""; more.clear(); $("convo").hidden = false;
     setStatus(res.truncated ? "Done, but the answer was cut short. Try a shorter ticket." : `Done in ${Math.round((Date.now() - t0) / 1000)}s.`, !!res.truncated);
     $("out").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -467,6 +501,11 @@ function bubble(who, html, cls) {
   const li = document.createElement("li"); li.className = "msg " + cls;
   li.innerHTML = `<div class="who">${who}</div><div class="body">${html}</div>`;
   $("thread").appendChild(li); return li;
+}
+function addCopy(el, text) {
+  const btn = document.createElement("button"); btn.className = "copy"; btn.type = "button"; btn.textContent = "Copy";
+  btn.onclick = async () => { try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; } catch (x) { btn.textContent = "Copy blocked: select the text instead"; } setTimeout(() => btn.textContent = "Copy", 1800); };
+  el.appendChild(btn);
 }
 function fstatus(msg, err) { $("fstatus").textContent = msg; $("fstatus").className = "fstatus" + (err ? " err" : ""); }
 let fctl = null;
@@ -494,10 +533,9 @@ async function followUp() {
     const res = await sampleFn(send, { ...tier(), cache: false, signal: fctl.signal, ...(images.length ? { images } : {}),
       onText: ({ text: t }) => { body.innerHTML = mdLite(t); } });
     body.innerHTML = mdLite(res.text);
-    const btn = document.createElement("button"); btn.className = "copy"; btn.type = "button"; btn.textContent = "Copy";
-    btn.onclick = async () => { try { await navigator.clipboard.writeText(res.text); btn.textContent = "Copied"; } catch (x) { btn.textContent = "Copy blocked: select the text instead"; } setTimeout(() => btn.textContent = "Copy", 1800); };
-    ai.appendChild(btn);
+    addCopy(ai, res.text);
     caseLog.followups.push({ q: text, files: ready.map(x => x.name), a: res.text });
+    setTimeout(() => { saveCurrent(); autoSaveDesktop(); }, 0);
     turns.push({ role: "user", content: content + (images.length ? `\n(${images.length} picture(s) were attached to this message: ${names}.)` : "") }, { role: "assistant", content: res.text });
     $("ftext").value = ""; more.clear();
     if (res.truncated) fstatus("The answer was cut short. Ask for less at a time.", true);
@@ -598,6 +636,176 @@ async function downloadWord(btn, msgEl) {
   } finally { btn.disabled = false; btn.textContent = label; }
 }
 $("fword").addEventListener("click", e => downloadWord(e.currentTarget, null));
+
+// ---------- Case history (like a chat history): saved per person ----------
+let cases = [], curId = null, store = { kind: "none" }, deskApi = null, deskGranted = false;
+const LOCAL_KEY = "m365c.cases.v1";
+const newId = () => "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const localDate = ms => { const d = new Date(ms); return `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+function caseTitle(r, ticket) {
+  const s = String((r && r.summary) || ticket || "Untitled case").replace(/\s+/g, " ").trim();
+  return s.length > 70 ? s.slice(0, 67) + "..." : s;
+}
+function readLocal() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]"); } catch (e) { return []; } }
+function writeLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(cases.slice(0, 40))); return true; } catch (e) { return false; } }
+function fitCase(c) {   // a saved case must stay under the store's 256 KB per document
+  const out = JSON.parse(JSON.stringify(c));
+  if (out.turns && out.turns.length > 8) out.turns = [...out.turns.slice(0, 2), ...out.turns.slice(-6)];
+  if (JSON.stringify(out).length > 240000) out.turns = [];          // rebuilt from the ticket when reopened
+  while (JSON.stringify(out).length > 240000 && out.followups.length > 1) out.followups.shift();
+  return out;
+}
+const writes = {};   // one write at a time per case
+function persist(c) {
+  const doc = fitCase(c);
+  const i = cases.findIndex(x => x.id === c.id); if (i >= 0) cases[i] = doc; else cases.unshift(doc);
+  cases.sort((a, b) => b.updated - a.updated); drawCases();
+  if (store.kind === "db") {
+    writes[c.id] = (writes[c.id] || Promise.resolve()).then(() => store.col.doc(c.id).set(doc)).catch(err => {
+      if (err && (err.code === "invalid_argument" || err.code === "not_granted" || err.code === "revoked")) { store = { kind: "local" }; writeLocal(); hnote(); }
+      else if (err && err.code === "quota_exceeded") $("hnote").textContent = "Your case history is full. Delete a few old cases.";
+    });
+  } else if (store.kind === "local") writeLocal();
+}
+function saveCurrent() {
+  if (!last) return;
+  const now = Date.now();
+  let c = curId && cases.find(x => x.id === curId);
+  if (!c) { curId = newId(); c = { id: curId, created: now }; }
+  persist(Object.assign({}, c, { updated: now, title: caseTitle(last, caseLog.ticket), area: last.product_area || "Other",
+    ticket: caseLog.ticket, files: caseLog.files, followups: caseLog.followups, resolution: last, turns, docName: c.docName || docName() }));
+}
+function hnote() {
+  $("hnote").textContent = store.kind === "db" ? "Saved to your Claude account, private to you." :
+    store.kind === "local" ? "Saved in this browser only." : "History isn't available in this view.";
+}
+function drawCases() {
+  const q = $("hsearch").value.trim().toLowerCase();
+  const list = cases.filter(c => !q || `${c.title} ${c.area} ${c.ticket}`.toLowerCase().includes(q));
+  $("cases").innerHTML = list.map(c => `<li class="${c.id === curId ? "on" : ""}"><button class="open" type="button" data-open="${esc(c.id)}">${esc(c.title)}<small>${esc(c.area)} · ${esc(localDate(c.updated))}${c.followups && c.followups.length ? ` · ${c.followups.length} follow-up${c.followups.length > 1 ? "s" : ""}` : ""}</small></button><button class="del" type="button" data-del="${esc(c.id)}" aria-label="Delete case">Delete</button></li>`).join("")
+    || `<li><p class="hnote">${cases.length ? "No cases match." : "Your solved tickets will appear here."}</p></li>`;
+  $("htoggle").textContent = $("hbody").hidden ? `Show (${cases.length})` : "Hide";
+}
+function openCase(id) {
+  const c = cases.find(x => x.id === id); if (!c || busy) return;
+  curId = c.id; last = c.resolution;
+  caseLog = { ticket: c.ticket || "", files: c.files || [], followups: c.followups || [] };
+  turns = c.turns && c.turns.length ? c.turns : [{ role: "user", content: buildPrompt(c.ticket || "", [], "") }, { role: "assistant", content: JSON.stringify(c.resolution) }];
+  $("ticket").value = c.ticket || ""; main.clear(); more.clear(); $("ftext").value = ""; fstatus("");
+  render(last);
+  if (caseLog.files.length) setStatus("Reopened case. Files attached earlier: " + caseLog.files.join("; ")); else setStatus("Reopened case from " + localDate(c.updated) + ".");
+  $("thread").innerHTML = "";
+  caseLog.followups.forEach(f => {
+    bubble("You", esc(f.q || "") + (f.files.length ? `<div class="sub">Attached: ${esc(f.files.join(", "))}</div>` : ""), "me");
+    const ai = bubble("Wahala Solver", mdLite(f.a), "ai"); addCopy(ai, f.a);
+  });
+  $("convo").hidden = false; drawCases();
+  if (matchMedia("(max-width: 1099px)").matches) { $("hbody").hidden = true; drawCases(); }
+  $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("cases").addEventListener("click", e => {
+  const o = e.target.closest("[data-open]"); if (o) { openCase(o.dataset.open); return; }
+  const d = e.target.closest("[data-del]"); if (!d) return;
+  if (d.dataset.sure !== "1") { d.dataset.sure = "1"; d.textContent = "Sure?"; setTimeout(() => { d.dataset.sure = ""; d.textContent = "Delete"; }, 3000); return; }
+  const id = d.dataset.del; cases = cases.filter(x => x.id !== id);
+  if (id === curId) curId = null;
+  if (store.kind === "db") store.col.doc(id).delete().catch(() => {}); else if (store.kind === "local") writeLocal();
+  drawCases();
+});
+$("hsearch").addEventListener("input", drawCases);
+$("htoggle").addEventListener("click", () => { $("hbody").hidden = !$("hbody").hidden; $("htoggle").setAttribute("aria-expanded", String(!$("hbody").hidden)); drawCases(); });
+$("newcase").addEventListener("click", () => { $("clear").click(); });
+if (matchMedia("(min-width: 1100px)").matches) $("hbody").hidden = false;
+drawCases();
+(async () => {
+  let db = null, uid = null;
+  try { db = await claude.use("db"); const u = await claude.use("user"); uid = u && await u.id(); } catch (e) {}
+  if (db && uid) {
+    store = { kind: "db", col: db.collection("data/users/" + uid) };
+    const timer = setTimeout(() => { if (!cases.length) $("hnote").textContent = "Your cases can't be reached yet."; }, 10000);
+    store.col.orderBy("updated", "desc").limit(300).onSnapshot(snap => {
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      cases = snap.docs.map(d => JSON.parse(JSON.stringify(d.data()))); drawCases(); hnote();
+    }, err => { clearTimeout(timer); store = { kind: "local" }; cases = readLocal(); drawCases(); hnote(); });
+  } else { store = { kind: "local" }; cases = readLocal(); drawCases(); hnote(); }
+})();
+
+// ---------- Desktop app: save the Word document straight into a Desktop folder ----------
+const FOLDER = "M365 Wahala Solver Cases";
+function docName() {
+  const t = new Date(), stamp = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const area = String((last && last.product_area) || "case").replace(/[^A-Za-z0-9]+/g, " ").trim().split(" ").slice(0, 2).join("-");
+  const words = String((last && last.summary) || "").replace(/[^A-Za-z0-9 ]+/g, " ").trim().split(/\s+/).filter((w, i) => !(i === 0 && w.toLowerCase() === area.toLowerCase())).slice(0, 5).join(" ");
+  return `${stamp} ${area} ${words}`.trim().slice(0, 80) + ".docx";
+}
+async function desktopFolder() {
+  const fs = deskApi.fs;
+  const home = await deskApi.os.homedir();
+  const sep = (await deskApi.os.platform()) === "win32" ? "\\" : "/";
+  let desktop = home + sep + "Desktop";
+  try {   // Windows often keeps the Desktop inside OneDrive
+    for (const e of await fs.readdir(home)) if (e.isDirectory && /^OneDrive/i.test(e.name) && await fs.exists(home + sep + e.name + sep + "Desktop")) { desktop = home + sep + e.name + sep + "Desktop"; break; }
+  } catch (x) {}
+  const dir = desktop + sep + FOLDER;
+  await fs.mkdir(dir, { recursive: true });
+  return [dir, sep];
+}
+async function saveToDesktop(showFolder) {
+  if (!deskApi || !deskApi.fs || !last) return null;
+  const c = curId && cases.find(x => x.id === curId);
+  const name = (c && c.docName) || docName();
+  const [dir, sep] = await desktopFolder();
+  const path = dir + sep + name;
+  const blob = await buildDocx();
+  await deskApi.fs.writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+  if (showFolder) await deskApi.shell.showItemInFolder(path).catch(() => {});
+  return path;
+}
+async function autoSaveDesktop() {
+  if (!deskGranted) return;
+  try { const p = await saveToDesktop(false); if (p) $("deskslot") && ($("deskslot").textContent = `Saved automatically to Desktop › ${FOLDER}.`); } catch (e) {}
+}
+function drawDesk() {
+  const slot = $("deskslot"); if (!slot) return;
+  if (deskApi && deskApi.fs) {
+    slot.innerHTML = `<button class="copy" type="button" id="desksave">Save to Desktop folder</button> <span>${deskGranted ? `Each answer is also saved automatically to Desktop › ${esc(FOLDER)}.` : `Saves to Desktop › ${esc(FOLDER)}. The first time, allow file access.`}</span>`;
+    $("desksave").onclick = async e => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const st = await deskApi.permissions.state("full-access");
+        if (st !== "granted") { const r = await deskApi.permissions.request(["full-access"]); if (r["full-access"] !== "granted") throw new Error("File access wasn't allowed, so the Word document can't go on the Desktop. Use Download Word document instead."); }
+        deskGranted = true;
+        const p = await saveToDesktop(true);
+        slot.querySelector("span").textContent = `Saved: ${p}. New answers on this case will update it automatically.`;
+      } catch (err) { slot.querySelector("span").textContent = (err && err.message) || "Couldn't save to the Desktop."; }
+      finally { b.disabled = false; }
+    };
+  } else if (deskApi && deskApi.install) {
+    deskApi.install.state().then(st => {
+      if (st === "available") {
+        slot.innerHTML = `<button class="copy" type="button" id="deskinst">Install as desktop app</button> <span>Install it from the Claude desktop app to save every case straight into a folder on your Desktop.</span>`;
+        $("deskinst").onclick = () => deskApi.install.request().catch(() => {});
+      } else if (st === "installed" && deskApi.install.open) {
+        slot.innerHTML = `<button class="copy" type="button" id="deskopen">Open desktop app</button> <span>The desktop app saves each case into a Desktop folder.</span>`;
+        $("deskopen").onclick = () => deskApi.install.open().catch(() => {});
+      } else slot.textContent = "";
+    }).catch(() => {});
+  }
+}
+(async () => {
+  try { deskApi = await claude.use("desktop"); } catch (e) { deskApi = null; }
+  if (deskApi && deskApi.fs) {
+    try {   // the app's icon: a lime W on deep green
+      const cv = document.createElement("canvas"); cv.width = cv.height = 256; const g = cv.getContext("2d");
+      g.fillStyle = "#00463c"; g.beginPath(); g.roundRect(0, 0, 256, 256, 56); g.fill();
+      g.fillStyle = "#e6f5c8"; g.font = "bold 150px 'Inter Tight', Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("W", 128, 138);
+      g.fillStyle = "#ff6f59"; g.beginPath(); g.arc(200, 58, 18, 0, 7); g.fill();
+      deskApi.app.dock.setIcon(cv.toDataURL("image/png")).catch(() => {});
+    } catch (e) {}
+    try { deskGranted = (await deskApi.permissions.state("full-access")) === "granted"; } catch (e) {}
+  }
+  drawDesk();
+})();
 $("fsend").addEventListener("click", followUp);
 $("fstop").addEventListener("click", () => fctl && fctl.abort());
 $("ftext").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") followUp(); });
@@ -607,7 +815,7 @@ $("ticket").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e
 $("ticket").addEventListener("input", () => { try { localStorage.setItem(DRAFT_KEY, $("ticket").value); } catch (e) {} });
 $("samples").addEventListener("change", e => { const s = SAMPLES[e.target.value]; if (s) { $("ticket").value = s.ticket; try { localStorage.setItem(DRAFT_KEY, s.ticket); } catch (x) {} } e.target.value = ""; });
 $("clear").addEventListener("click", () => { if (fctl) fctl.abort(); $("ticket").value = ""; main.clear(); more.clear(); last = null; setStatus("");
-  turns = []; caseLog = { ticket: "", files: [], followups: [] }; $("thread").innerHTML = ""; $("ftext").value = ""; fstatus(""); $("convo").hidden = true;
+  turns = []; caseLog = { ticket: "", files: [], followups: [] }; $("thread").innerHTML = ""; curId = null; drawCases(); $("ftext").value = ""; fstatus(""); $("convo").hidden = true;
   $("out").innerHTML = '<p class="empty">Your resolution appears here. Pick a sample ticket above to see how it works.</p>'; $("hard").checked = false; try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} $("ticket").focus(); });
 $("out").addEventListener("click", async e => {
   const w = e.target.closest("[data-word]"); if (w) { downloadWord(w, w.parentElement.querySelector("[data-wordmsg]")); return; }
