@@ -93,8 +93,10 @@ built on the same link format as `share`.
 python3 pet.py world
 ```
 
-Your pet is its pixel sprite extruded into a rounded voxel body, sized by stage
-and by progress within it. A menu opens first: pick a round, or just explore.
+Your pet is a small lacquered wooden toy, turned like a lathe piece: each stage
+has its own shape and details, and it grows with progress within the stage. The
+island is a calm, grown-up toy box of birch, olive and deep blue, set in a slab
+serif. A menu opens first: pick a round, or just explore.
 Walk with WASD or the arrows (an on-screen stick on phones), or click or tap the
 ground to walk there; jump with space, dive with shift, and drag to turn the
 camera. Esc or the *Menu* button brings the menu back, and it has a sound
@@ -112,7 +114,7 @@ the last checkpoint. Your place and time show as you run, and your best time is
 kept in the browser.
 
 **Letter storm** (from the menu, or T) is a 45-second scramble on the island:
-big letters fall from the sky, each with a shadow to dodge, and you race the
+giant letterpress blocks fall from the sky, each with a shadow to dodge, and you race the
 rivals to eat the most. Gold letters count three, getting squashed drops two of
 yours, and the last ten seconds are a gold rush where every letter is gold. Win
 either round to earn a crown, which your pet then wears.
@@ -120,7 +122,7 @@ either round to earn a crown, which your pet then wears.
 ### On itch.io
 
 `python3 build_itch.py` packages the game as `dist/nibs-island-itch.zip`, with
-three.js and the font bundled from `vendor/` so it runs with nothing loaded from
+three.js and the two fonts bundled from `vendor/` so it runs with nothing loaded from
 the web. `launch/` holds a cover image, screenshots, the store page text and a
 script for a short clip: see [`launch/itch-page.md`](launch/itch-page.md).
 

@@ -4,8 +4,8 @@
     python3 build_itch.py            # writes dist/itch/ and dist/nibs-island-itch.zip
 
 The zip has index.html at its root, which is what itch.io's "HTML" game kind
-expects. Nothing in it loads from the internet: three.js and the Pixelify Sans
-font come from vendor/, with their licences in licenses/.
+expects. Nothing in it loads from the internet: three.js and the Alfa Slab One and
+Work Sans fonts come from vendor/, with their licences in licenses/.
 """
 
 from __future__ import annotations
@@ -19,22 +19,25 @@ ROOT = Path(__file__).resolve().parent
 VENDOR = ROOT / "vendor"
 
 DESCRIPTION = (
-    "Nib's Island: a tiny 3D party game starring a voxel pet. Race three rival "
-    "critters over an obstacle course at sea, or eat letters while giant ones "
-    "crash down in the letter storm. Win rounds to earn crowns."
+    "Nib's Island: a small 3D party game starring a wooden toy pet. Race three "
+    "rivals over an obstacle course on the water, or collect letters while giant "
+    "letterpress blocks crash down in the letter storm. Win rounds to earn crowns."
 )
 
 FONT_FACES = "\n".join(
-    "@font-face{font-family:'Pixelify Sans';font-style:normal;font-display:swap;"
-    f"font-weight:{w};src:url(fonts/pixelify-sans-{w}.woff2) format('woff2')}}"
-    for w in (400, 700)
+    "@font-face{font-family:'%s';font-style:normal;font-display:swap;"
+    "font-weight:%d;src:url(fonts/%s) format('woff2')}" % face
+    for face in [("Alfa Slab One", 400, "alfa-slab-one-400.woff2"),
+                 ("Work Sans", 400, "work-sans-400.woff2"),
+                 ("Work Sans", 600, "work-sans-600.woff2"),
+                 ("Work Sans", 700, "work-sans-700.woff2")]
 )
 
 # Each pair must match world.html exactly once, so a change there that would
 # leave the package loading from the web, or saying the wrong thing, fails here.
 SWAPS = [
     ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
-     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&display=swap">\n',
+     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Work+Sans:wght@400;600;700&display=swap">\n',
      f"<style>\n{FONT_FACES}\n</style>\n"),
     ('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>',
      '<script src="three.min.js"></script>'),
@@ -47,10 +50,13 @@ SWAPS = [
 
 FILES = {  # vendor file -> path in the package
     "three.min.js": "three.min.js",
-    "pixelify-sans-400.woff2": "fonts/pixelify-sans-400.woff2",
-    "pixelify-sans-700.woff2": "fonts/pixelify-sans-700.woff2",
+    "alfa-slab-one-400.woff2": "fonts/alfa-slab-one-400.woff2",
+    "work-sans-400.woff2": "fonts/work-sans-400.woff2",
+    "work-sans-600.woff2": "fonts/work-sans-600.woff2",
+    "work-sans-700.woff2": "fonts/work-sans-700.woff2",
     "three-LICENSE.txt": "licenses/three.js-MIT.txt",
-    "pixelify-sans-OFL.txt": "licenses/pixelify-sans-OFL.txt",
+    "alfa-slab-one-OFL.txt": "licenses/alfa-slab-one-OFL.txt",
+    "work-sans-OFL.txt": "licenses/work-sans-OFL.txt",
 }
 
 

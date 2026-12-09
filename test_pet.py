@@ -336,8 +336,8 @@ class TestItchBuild(unittest.TestCase):
             with zipfile.ZipFile(zip_path) as z:
                 names = set(z.namelist())
                 html = z.read("index.html").decode("utf-8")
-        self.assertTrue({"index.html", "three.min.js", "fonts/pixelify-sans-400.woff2",
-                         "licenses/three.js-MIT.txt", "licenses/pixelify-sans-OFL.txt"} <= names)
+        self.assertTrue({"index.html", "three.min.js", "fonts/alfa-slab-one-400.woff2", "fonts/work-sans-600.woff2",
+                         "licenses/three.js-MIT.txt", "licenses/alfa-slab-one-OFL.txt", "licenses/work-sans-OFL.txt"} <= names)
         self.assertEqual(re.findall(r'(?:src|href)="https?:', html), [])
         for text in ("url(http", "run pet.py", "claude:search"):
             self.assertFalse(text in html, text)
