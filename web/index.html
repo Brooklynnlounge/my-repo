@@ -129,6 +129,7 @@ a{color:light-dark(#00634f,#9fe0c8)}
       <button class="go copy" id="fsend" type="button">Send</button>
       <button class="ghost copy" id="fstop" type="button" hidden style="color:var(--ink);border-color:var(--line)">Stop</button>
       <label class="att" for="fpick">Add screenshots or files</label>
+      <button class="ghost copy" id="fword" type="button" style="color:var(--ink);border-color:var(--line)">Download Word document</button>
       <input type="file" id="fpick" class="sr" multiple accept="image/*,video/*,.pdf,.docx,.pptx,.txt,.log,.csv,.tsv,.json,.xml,.vtt,.srt,.har,.eml">
     </div>
     <div class="fstatus" id="fstatus" role="status" aria-live="polite"></div>
@@ -145,6 +146,7 @@ const KNOW = JSON.parse($("knowledge").textContent);
 const SAMPLES = JSON.parse($("sampledata").textContent);
 const DRAFT_KEY = "m365c.draft.v1";
 let sampleFn = null, busy = false, last = null;
+let caseLog = { ticket: "", files: [], followups: [] };   // what goes into the Word document
 
 $("samples").innerHTML += SAMPLES.map((s, i) => `<option value="${i}">${esc(s.id.replace(/-/g, " "))}</option>`).join("");
 try { const d = localStorage.getItem(DRAFT_KEY); if (d) $("ticket").value = d; } catch (e) {}
@@ -233,7 +235,7 @@ function render(r) {
       <button class="copy" type="button" data-copy="reply">Copy email</button></div>
     ${qs ? `<div class="card"><h2>Ask the customer</h2><ul class="plain">${qs}</ul></div>` : ""}
     <div class="card"><h2>References</h2>${refs ? `<ul class="plain">${refs}</ul>` : `<p class="sub">None. This page doesn't search Microsoft's documentation, so check steps marked unverified.</p>`}</div>
-    <div class="card"><h2>Whole answer</h2><p class="sub">Copy everything as Markdown for a ticket note.</p><button class="copy" type="button" data-copy="md">Copy as Markdown</button></div>
+    <div class="card"><h2>Send for review</h2><p class="sub">Download everything, follow-ups included, as a Word document to attach to an email. Or copy it as Markdown for a ticket note.</p><button class="copy" type="button" data-word="1">Download Word document</button> <button class="copy" type="button" data-copy="md">Copy as Markdown</button><p class="sub" data-wordmsg></p></div>
   </aside></div>`;
 }
 
@@ -445,6 +447,7 @@ async function run() {
     try { r = parseJSON(res.text); } catch (e) { throw { message: "The answer didn't come back in the expected format. Try again." }; }
     last = r; render(r);
     turns = [{ role: "user", content: prompt }, { role: "assistant", content: res.text }];
+    caseLog = { ticket, files: ready.map(x => `${x.name} (${x.note})`), followups: [] };
     $("thread").innerHTML = ""; more.clear(); $("convo").hidden = false;
     setStatus(res.truncated ? "Done, but the answer was cut short. Try a shorter ticket." : `Done in ${Math.round((Date.now() - t0) / 1000)}s.`, !!res.truncated);
     $("out").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -494,6 +497,7 @@ async function followUp() {
     const btn = document.createElement("button"); btn.className = "copy"; btn.type = "button"; btn.textContent = "Copy";
     btn.onclick = async () => { try { await navigator.clipboard.writeText(res.text); btn.textContent = "Copied"; } catch (x) { btn.textContent = "Copy blocked: select the text instead"; } setTimeout(() => btn.textContent = "Copy", 1800); };
     ai.appendChild(btn);
+    caseLog.followups.push({ q: text, files: ready.map(x => x.name), a: res.text });
     turns.push({ role: "user", content: content + (images.length ? `\n(${images.length} picture(s) were attached to this message: ${names}.)` : "") }, { role: "assistant", content: res.text });
     $("ftext").value = ""; more.clear();
     if (res.truncated) fstatus("The answer was cut short. Ask for less at a time.", true);
@@ -502,6 +506,98 @@ async function followUp() {
     else { body.innerHTML = err && err.text ? mdLite(err.text) : ""; fstatus(errText(err), true); if (!err || !err.text) ai.remove(); }
   } finally { busy = false; $("fsend").disabled = false; $("fstop").hidden = true; fctl = null; }
 }
+
+// ---------- Word document for review: built in the browser, no upload ----------
+const xesc = t => String(t ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function para(text, style, opts = {}) {
+  const runs = String(text ?? "").split("\n").map((line, i) => (i ? "<w:r><w:br/></w:r>" : "") +
+    line.split(/\*\*(.+?)\*\*/g).map((seg, j) => seg ? `<w:r>${j % 2 || opts.bold ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t xml:space="preserve">${xesc(seg)}</w:t></w:r>` : "").join("")).join("");
+  return `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ""}${runs}</w:p>`;
+}
+function mdToParas(md) {   // the follow-up replies: headings, code blocks, plain lines
+  const out = []; let code = null;
+  for (const line of String(md).split("\n")) {
+    if (/^```/.test(line)) { if (code) { out.push(para(code.join("\n"), "Code")); code = null; } else code = []; continue; }
+    if (code) { code.push(line); continue; }
+    const h = line.match(/^#{1,4}\s+(.*)/);
+    if (h) out.push(para(h[1], "Heading3")); else if (line.trim()) out.push(para(line.replace(/^\s*[-*]\s+/, "• ")));
+  }
+  if (code) out.push(para(code.join("\n"), "Code"));
+  return out.join("");
+}
+function buildDocXml() {
+  const r = last, e = r.escalation || {}, P = [];
+  const today = new Date(); const d = `${today.getDate()} ${today.toLocaleString("en-GB", { month: "long" })} ${today.getFullYear()}`;
+  P.push(para("Microsoft 365 support case: proposed resolution", "Title"));
+  P.push(para(`Prepared ${d} with M365 Concierge, for review before it is sent to the customer.`, "Subtle"));
+  P.push(para(`Product area: ${r.product_area}   |   Severity: ${r.severity}   |   Confidence: ${r.confidence}   |   Known issue: ${r.known_issue}`));
+  P.push(para("Summary", "Heading1"), para(r.summary));
+  P.push(para("Customer ticket", "Heading1"), para(caseLog.ticket || "(no text; see the attached files)"));
+  if (caseLog.files.length) { P.push(para("Files attached to the ticket", "Heading2")); caseLog.files.forEach(f => P.push(para("• " + f))); }
+  P.push(para("Most likely fix", "Heading1"), para(r.resolution));
+  P.push(para("Likely causes", "Heading1")); arr(r.likely_causes).forEach(c => P.push(para(`**${c.cause}** (${c.likelihood} likelihood): ${c.evidence}`)));
+  P.push(para("Troubleshooting steps", "Heading1"));
+  arr(r.troubleshooting_steps).forEach((s, i) => {
+    P.push(para(`${i + 1}. ${s.title}`, "Heading2"), para(s.detail));
+    if (String(s.command || "").trim()) P.push(para(s.command, "Code"));
+    P.push(para(`**Expected:** ${s.expected_result}`), para(`**If it fails:** ${s.if_it_fails}`));
+  });
+  P.push(para("Escalation", "Heading1"), para(`${e.needed ? "**Escalate to Microsoft.**" : "**Escalate only if the steps fail.**"} ${e.when || ""}`));
+  arr(e.what_to_collect).forEach(x => P.push(para("• Collect: " + x)));
+  if (arr(r.clarifying_questions).length) { P.push(para("Questions for the customer", "Heading1")); r.clarifying_questions.forEach(q => P.push(para("• " + q))); }
+  if (arr(r.assumptions).length) { P.push(para("Assumptions to confirm", "Heading1")); r.assumptions.forEach(a => P.push(para("• " + a))); }
+  if (arr(r.references).length) { P.push(para("References", "Heading1")); r.references.forEach(x => P.push(para(`${x.title}: ${x.url}`))); }
+  if (caseLog.followups.length) {
+    P.push(para("Follow-up conversation", "Heading1"));
+    caseLog.followups.forEach((f, i) => {
+      P.push(para(`Follow-up ${i + 1}: engineer`, "Heading2"), para(f.q || "(files only)"));
+      if (f.files.length) P.push(para("Attached: " + f.files.join(", "), "Subtle"));
+      P.push(para(`Follow-up ${i + 1}: Concierge`, "Heading2"), mdToParas(f.a));
+    });
+  }
+  P.push(para("Email to the customer", "Heading1"), para(r.customer_reply));
+  P.push(para("Reviewer", "Heading1"), para("Reviewed by: ______________________   Date: ____________"), para("Approved to send:  Yes / No / With changes"), para("Comments:"), para(""), para(""));
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${P.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+}
+const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr><w:b/><w:color w:val="00463C"/><w:sz w:val="40"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="80"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="00463C"/><w:sz w:val="30"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="160" w:after="40"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="24"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F1F4F3"/><w:ind w:left="284"/></w:pPr><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="19"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Subtle"><w:name w:val="Subtle"/><w:basedOn w:val="Normal"/><w:rPr><w:i/><w:color w:val="53635E"/></w:rPr></w:style>
+</w:styles>`;
+async function buildDocx() {
+  await loadLib("zip");
+  const z = new JSZip();
+  z.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`);
+  z.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  z.file("word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  z.file("word/styles.xml", STYLES);
+  z.file("word/document.xml", buildDocXml());
+  return z.generateAsync({ type: "blob" });
+}
+async function downloadWord(btn, msgEl) {
+  if (!last) return;
+  const say = t => { if (msgEl) msgEl.textContent = t; else fstatus(t, true); };
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Preparing...";
+  try {
+    const dl = await claude.use("downloads");
+    if (!dl) { say("Downloads aren't available in this view. Use Copy as Markdown instead."); return; }
+    const blob = await buildDocx();
+    const slug = String(last.product_area || "case").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const t = new Date(), stamp = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+    await dl.save({ filename: `M365-case-${slug}-${stamp}.docx`, data: blob });
+    say("Saved. Attach it to your email for review.");
+  } catch (err) {
+    const c = err && err.code;
+    say(c === "declined" ? "Download cancelled." : c === "rate_limited" ? "A download is already waiting for you to confirm." :
+      c === "host_unavailable" ? "This app can't save files. Open the page in a browser or on a computer." : (err && err.message) || "Couldn't make the Word document.");
+  } finally { btn.disabled = false; btn.textContent = label; }
+}
+$("fword").addEventListener("click", e => downloadWord(e.currentTarget, null));
 $("fsend").addEventListener("click", followUp);
 $("fstop").addEventListener("click", () => fctl && fctl.abort());
 $("ftext").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") followUp(); });
@@ -511,9 +607,10 @@ $("ticket").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e
 $("ticket").addEventListener("input", () => { try { localStorage.setItem(DRAFT_KEY, $("ticket").value); } catch (e) {} });
 $("samples").addEventListener("change", e => { const s = SAMPLES[e.target.value]; if (s) { $("ticket").value = s.ticket; try { localStorage.setItem(DRAFT_KEY, s.ticket); } catch (x) {} } e.target.value = ""; });
 $("clear").addEventListener("click", () => { if (fctl) fctl.abort(); $("ticket").value = ""; main.clear(); more.clear(); last = null; setStatus("");
-  turns = []; $("thread").innerHTML = ""; $("ftext").value = ""; fstatus(""); $("convo").hidden = true;
+  turns = []; caseLog = { ticket: "", files: [], followups: [] }; $("thread").innerHTML = ""; $("ftext").value = ""; fstatus(""); $("convo").hidden = true;
   $("out").innerHTML = '<p class="empty">Your resolution appears here. Pick a sample ticket above to see how it works.</p>'; $("hard").checked = false; try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} $("ticket").focus(); });
 $("out").addEventListener("click", async e => {
+  const w = e.target.closest("[data-word]"); if (w) { downloadWord(w, w.parentElement.querySelector("[data-wordmsg]")); return; }
   const b = e.target.closest("[data-copy]"); if (!b || !last) return;
   const txt = b.dataset.copy === "reply" ? last.customer_reply : toMarkdown(last);
   try { await navigator.clipboard.writeText(txt); b.textContent = "Copied"; } catch (x) { b.textContent = "Copy blocked: select the text instead"; }
