@@ -101,6 +101,13 @@ life stage: the ones you have reached are lit in colour, the rest are ghosts
 with the character count they need. The sky follows energy, from bright day to
 dusk to a starry night, and a faint pet dozes with a `z Z` over its head.
 
+Off the island's north edge, an obstacle run stretches out over the sea. Walk
+under the START arch (or press R, or the *Obstacle run* button) to race three
+rival critters: zig-zag stepping stones, a spinning sweeper bar to jump, sliding
+platforms, a bounce pad and a field of tiles that drop away a moment after you
+step on them. Falling in the sea sends you back to the last checkpoint. Your
+place and time show as you run, and your best time is kept in the browser.
+
 ## How it grows
 
 **Size** comes from the total characters you've typed, and drives the seven life
