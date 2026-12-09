@@ -1,0 +1,98 @@
+[
+  {
+    "id": "exo-ndr-550-5-7-708",
+    "ticket": "Hi, since this morning none of our outbound email is going out. Every message bounces with 'Remote Server returned 550 5.7.708 Service unavailable. Access denied, traffic not accepted from this IP.' We are a 40 person company on Microsoft 365 Business Standard. Internal mail works fine. We signed up for the tenant last week.",
+    "expected_product_area": "Exchange Online",
+    "expected_keywords": [["5.7.708"], ["new tenant", "new account", "reputation", "low reputation"], ["support", "service request", "ticket"]]
+  },
+  {
+    "id": "exo-ndr-550-5-1-10",
+    "ticket": "Customer says external senders get a bounce when emailing jane.doe@contoso.com: '550 5.1.10 RESOLVER.ADR.RecipientNotFound; Recipient not found by SMTP address lookup'. Jane was renamed last week from jane.smith. Internal users can email her.",
+    "expected_product_area": "Exchange Online",
+    "expected_keywords": [["5.1.10", "RecipientNotFound"], ["proxy", "alias", "proxyAddresses", "email address"], ["Get-Mailbox", "Get-Recipient", "admin center"]]
+  },
+  {
+    "id": "outlook-password-prompt",
+    "ticket": "Outlook for Windows (Microsoft 365 Apps, version 2410) keeps prompting one of our users for her password every few minutes. She enters it, it works for a while, then it prompts again. Webmail works without problems. Other users are fine.",
+    "expected_product_area": "Outlook",
+    "expected_keywords": [["credential", "Credential Manager"], ["modern authentication", "WAM", "Web Account Manager", "token"], ["profile"]]
+  },
+  {
+    "id": "outlook-shared-mailbox-missing",
+    "ticket": "We gave our new hire Full Access to the sales@ shared mailbox two hours ago but it still doesn't show in his Outlook folder pane. He has restarted Outlook. Can you help?",
+    "expected_product_area": "Outlook",
+    "expected_keywords": [["automap", "AutoMapping"], ["Full Access", "FullAccess", "Add-MailboxPermission"], ["wait", "replicat", "up to"]]
+  },
+  {
+    "id": "teams-cant-sign-in-caa20002",
+    "ticket": "User can't sign in to the Teams desktop app. Error: 'We couldn't sign you in. Error code: caa20002'. Teams on the web works. Windows 11, new Teams client.",
+    "expected_product_area": "Teams",
+    "expected_keywords": [["caa20002"], ["cache", "clear"], ["sign out", "account", "Work or school"]]
+  },
+  {
+    "id": "teams-external-chat-blocked",
+    "ticket": "Our users can't chat with people at our partner company fabrikam.com in Teams. When they search for the partner's email address it says the person can't be found or 'Your organization's policy doesn't allow you to chat'. The partner says they allow us.",
+    "expected_product_area": "Teams",
+    "expected_keywords": [["external access", "federation"], ["allowed domains", "allow list", "domain"], ["Teams admin center"]]
+  },
+  {
+    "id": "sharepoint-external-sharing-disabled",
+    "ticket": "When our marketing team tries to share a document from the Marketing SharePoint site with an outside agency, the 'Anyone' and 'Specific people' outside the org options are greyed out. OneDrive sharing to external people works.",
+    "expected_product_area": "SharePoint / OneDrive",
+    "expected_keywords": [["site", "site-level"], ["sharing setting", "external sharing"], ["SharePoint admin center", "Set-SPOSite", "SharingCapability"]]
+  },
+  {
+    "id": "onedrive-sync-stuck",
+    "ticket": "OneDrive on a user's Mac has shown 'Processing changes' for three days and new files aren't uploading. About 120,000 files in total. macOS 14.",
+    "expected_product_area": "SharePoint / OneDrive",
+    "expected_keywords": [["reset", "Reset OneDrive"], ["file name", "path", "invalid characters", "unsupported"], ["300,000", "number of files", "large number"]]
+  },
+  {
+    "id": "entra-aadsts50076-mfa",
+    "ticket": "Our accounting app (connects with a service account using username and password through an API) started failing yesterday with AADSTS50076: Due to a configuration change made by your administrator, or because you moved to a new location, you must use multi-factor authentication.",
+    "expected_product_area": "Entra ID (identity, sign-in, MFA)",
+    "expected_keywords": [["AADSTS50076"], ["Conditional Access", "security defaults", "MFA"], ["service principal", "app registration", "managed identity", "ROPC", "workload identit"]]
+  },
+  {
+    "id": "entra-sspr-not-available",
+    "ticket": "Users clicking 'Can't access your account?' on the Microsoft sign-in page are told password reset isn't enabled for their account. We thought we turned on self-service password reset.",
+    "expected_product_area": "Entra ID (identity, sign-in, MFA)",
+    "expected_keywords": [["self-service password reset", "SSPR"], ["Selected", "group", "scope", "All"], ["license", "authentication methods", "registration"]]
+  },
+  {
+    "id": "intune-enrollment-80180014",
+    "ticket": "Trying to enroll a Windows 11 laptop in Intune via Settings > Accounts > Access work or school and it fails with error 0x80180014. Other laptops enrolled fine last month.",
+    "expected_product_area": "Intune / device management",
+    "expected_keywords": [["0x80180014"], ["enrollment restriction", "device platform restriction", "personal"], ["device limit", "Autopilot", "existing device", "delete"]]
+  },
+  {
+    "id": "office-activation-unlicensed",
+    "ticket": "Word and Excel show a red bar 'Unlicensed Product' and most features are disabled for one user. She has a Microsoft 365 Business Premium license assigned in the admin center.",
+    "expected_product_area": "Microsoft 365 Apps (Word, Excel, PowerPoint, activation)",
+    "expected_keywords": [["sign out", "sign in", "account"], ["activation", "license"], ["Support and Recovery Assistant", "SaRA", "repair", "vnextdiag", "Get Help"]]
+  },
+  {
+    "id": "admin-license-assignment-error",
+    "ticket": "When I try to assign Microsoft 365 E3 to a new user in the admin center I get 'Unable to assign this license because the usage location is not set' even though I see the user's country in their profile.",
+    "expected_product_area": "Admin center / licensing / billing",
+    "expected_keywords": [["usage location", "UsageLocation"], ["Update-MgUser", "Graph", "admin center"], ["group-based licensing", "sync", "country"]]
+  },
+  {
+    "id": "purview-mailbox-litigation-hold-size",
+    "ticket": "A former employee's mailbox is on litigation hold and we need to keep it but stop paying for the license. What's the right way to do this without losing the data?",
+    "expected_product_area": "Purview / compliance",
+    "expected_keywords": [["inactive mailbox"], ["hold", "litigation hold", "retention"], ["delete the user", "remove the license", "Microsoft 365 account"]]
+  },
+  {
+    "id": "defender-quarantine-false-positive",
+    "ticket": "Invoices from our biggest supplier keep landing in quarantine marked as phishing. Users can't release them. This started on Monday. We have Defender for Office 365 Plan 1.",
+    "expected_product_area": "Defender / security",
+    "expected_keywords": [["quarantine"], ["submission", "submit", "false positive", "Tenant Allow/Block"], ["quarantine policy", "release", "admin"]]
+  },
+  {
+    "id": "vague-everything-slow",
+    "ticket": "everything in office is really slow today pls help",
+    "expected_product_area": "Other",
+    "expected_keywords": [["service health", "Service health"], ["which", "how many", "?"], ["network", "connectivity"]]
+  }
+]
