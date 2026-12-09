@@ -117,6 +117,13 @@ rivals to eat the most. Gold letters count three, getting squashed drops two of
 yours, and the last ten seconds are a gold rush where every letter is gold. Win
 either round to earn a crown, which your pet then wears.
 
+### On itch.io
+
+`python3 build_itch.py` packages the game as `dist/nibs-island-itch.zip`, with
+three.js and the font bundled from `vendor/` so it runs with nothing loaded from
+the web. `launch/` holds a cover image, screenshots, the store page text and a
+script for a short clip: see [`launch/itch-page.md`](launch/itch-page.md).
+
 ## How it grows
 
 **Size** comes from the total characters you've typed, and drives the seven life

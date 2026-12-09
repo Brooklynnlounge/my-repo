@@ -928,7 +928,7 @@ function renderScore() {
     $("s-n").textContent = fmt(race.t);
     $("s-lab").textContent = ordinal(rank) + " of 4" + (best ? " · best " + fmt(best) : "");
   } else {
-    $("s-n").textContent = eaten; $("s-lab").textContent = "letters eaten";
+    $("s-n").textContent = eaten; $("s-lab").textContent = eaten === 1 ? "letter eaten" : "letters eaten";
   }
 }
 function renderMenu() {

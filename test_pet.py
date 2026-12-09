@@ -326,5 +326,22 @@ class TestCli(unittest.TestCase):
         self.assertIn(pet.WORLD_URL + "#", out.getvalue())
 
 
+class TestItchBuild(unittest.TestCase):
+    def test_package_loads_nothing_from_the_web(self):
+        import re
+        import zipfile
+        import build_itch
+        with tempfile.TemporaryDirectory() as tmp:
+            zip_path = build_itch.build(Path(tmp))
+            with zipfile.ZipFile(zip_path) as z:
+                names = set(z.namelist())
+                html = z.read("index.html").decode("utf-8")
+        self.assertTrue({"index.html", "three.min.js", "fonts/pixelify-sans-400.woff2",
+                         "licenses/three.js-MIT.txt", "licenses/pixelify-sans-OFL.txt"} <= names)
+        self.assertEqual(re.findall(r'(?:src|href)="https?:', html), [])
+        for text in ("url(http", "run pet.py", "claude:search"):
+            self.assertFalse(text in html, text)
+
+
 if __name__ == "__main__":
     unittest.main()
