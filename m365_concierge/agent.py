@@ -1,25 +1,31 @@
 """Paste a Microsoft 365 ticket, get a researched, structured resolution.
 
 Two calls to Claude:
-1. Research: Claude searches Microsoft's documentation (web search and web fetch,
-   limited to microsoft.com by default) and writes research notes.
+1. Research: Claude works from the system prompt and playbooks, and looks things up
+   in Microsoft Learn (MCP server), the Microsoft 365 Roadmap (MCP server), and web
+   search and web fetch limited to Microsoft's sites. If tenant credentials are set,
+   it can also read the tenant's service health (see service_health.py).
 2. Structure: Claude turns the ticket and the notes into a validated Resolution.
+   Links in the answer that never appeared in a tool result are flagged.
 """
 
 from __future__ import annotations
 
+import json
+import os
 from dataclasses import dataclass, field
-from typing import List, Optional, Sequence
+from typing import Any, Callable, List, Optional
 
 import anthropic
 
-from .prompts import RESEARCH_SYSTEM, STRUCTURE_SYSTEM
+from . import citations, service_health, sources
+from .prompts import STRUCTURE_SYSTEM, research_system
 from .schema import Resolution
 
-MODEL = "claude-opus-5-5"
+MODEL = os.environ.get("M365_AGENT_MODEL", "claude-opus-5-5")
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-DEFAULT_ALLOWED_DOMAINS = ["microsoft.com"]
-MAX_PAUSE_RESUMES = 5
+MCP_BETA = "mcp-client-2025-11-20"
+MAX_ROUNDS = 12  # research round trips, counting pause_turn resumes and local tool calls
 
 
 class ConciergeError(RuntimeError):
@@ -31,25 +37,11 @@ class Result:
     resolution: Resolution
     research_notes: str
     sources: List[str] = field(default_factory=list)
+    unverified_links: List[str] = field(default_factory=list)
 
 
 def _text_of(message) -> str:
     return "\n".join(b.text for b in message.content if getattr(b, "type", None) == "text").strip()
-
-
-def _sources_of(messages: Sequence) -> List[str]:
-    """Collect URLs Claude actually retrieved, from web search and web fetch results."""
-    urls: List[str] = []
-    for message in messages:
-        for block in message.content:
-            btype = getattr(block, "type", None)
-            content = getattr(block, "content", None)
-            if btype == "web_search_tool_result" and isinstance(content, list):
-                urls.extend(r.url for r in content if getattr(r, "url", None))
-            elif btype == "web_fetch_tool_result" and getattr(content, "url", None):
-                urls.append(content.url)
-    seen = set()
-    return [u for u in urls if not (u in seen or seen.add(u))]
 
 
 def _check_refusal(message) -> None:
@@ -64,76 +56,113 @@ class Concierge:
         self,
         client: Optional[anthropic.Anthropic] = None,
         model: str = MODEL,
-        allowed_domains: Optional[List[str]] = None,
         research: bool = True,
+        include_roadmap: bool = True,
+        include_community: bool = False,
         effort: str = "high",
+        on_event: Optional[Callable[[str], None]] = None,
     ):
         self.client = client or anthropic.Anthropic()
         self.model = model
-        self.allowed_domains = allowed_domains or list(DEFAULT_ALLOWED_DOMAINS)
         self.research_enabled = research
+        self.include_roadmap = include_roadmap
+        self.include_community = include_community
         self.effort = effort
+        self.on_event = on_event or (lambda _msg: None)
 
     # Phase 1 -------------------------------------------------------------
-    def research(self, ticket: str) -> tuple[str, List[str]]:
-        tools = []
-        if self.research_enabled:
-            tools = [
-                {
-                    "type": "web_search_20260318",
-                    "name": "web_search",
-                    "max_uses": 6,
-                    "allowed_domains": self.allowed_domains,
-                },
-                {
-                    "type": "web_fetch_20260318",
-                    "name": "web_fetch",
-                    "max_uses": 4,
-                    "allowed_domains": self.allowed_domains,
-                },
-            ]
-        system = RESEARCH_SYSTEM
+    def _tools(self) -> tuple[list, dict]:
         if not self.research_enabled:
-            system += (
-                "\nWeb research is turned off for this run. Work from your own knowledge, "
-                "say clearly that nothing was checked against live documentation, and do "
-                "not give URLs.\n"
-            )
+            return [], {}
+        tools = sources.server_tools(self.include_roadmap, self.include_community)
+        local: dict[str, Callable[..., Any]] = {}
+        if service_health.is_configured():
+            tools.append({**service_health.TOOL_DEFINITION, "eager_input_streaming": True})
+            local["get_tenant_service_health"] = service_health.get_tenant_service_health
+        return tools, local
 
-        messages = [{"role": "user", "content": f"Customer ticket:\n\n{ticket}"}]
-        responses = []
-        for _ in range(MAX_PAUSE_RESUMES + 1):
-            kwargs = dict(
+    def research(self, ticket: str) -> tuple[str, List[str]]:
+        tools, local_tools = self._tools()
+        messages: list[dict[str, Any]] = [
+            {"role": "user", "content": f"Customer ticket, pasted by the support engineer:\n\n<ticket>\n{ticket}\n</ticket>"}
+        ]
+        seen: set[str] = set()
+        notes: list[str] = []
+        for _ in range(MAX_ROUNDS):
+            kwargs: dict[str, Any] = dict(
                 model=self.model,
                 max_tokens=32000,
-                system=system,
+                system=research_system(self.research_enabled),
                 messages=messages,
                 thinking={"type": "adaptive"},
                 output_config={"effort": self.effort},
-                betas=[FALLBACK_BETA],
+                cache_control={"type": "ephemeral"},
+                betas=[FALLBACK_BETA] + ([MCP_BETA] if tools else []),
                 fallbacks="default",
             )
             if tools:
                 kwargs["tools"] = tools
+                kwargs["mcp_servers"] = sources.mcp_servers(self.include_roadmap)
             with self.client.beta.messages.stream(**kwargs) as stream:
                 response = stream.get_final_message()
-            responses.append(response)
             _check_refusal(response)
-            if response.stop_reason != "pause_turn":
-                break
-            # A long server-tool turn paused; send it back so the server continues it.
+            seen |= citations.urls_from_tool_results(response.content)
+            self._report(response.content)
+            text = _text_of(response)
+            if text:
+                notes.append(text)
             messages = messages + [{"role": "assistant", "content": response.content}]
+            if response.stop_reason == "pause_turn":
+                self.on_event("still researching...")
+                continue
+            if response.stop_reason == "tool_use":
+                results = self._run_local_tools(response.content, local_tools)
+                seen |= citations.urls_from_tool_results(results)
+                messages = messages + [{"role": "user", "content": results}]
+                continue
+            break
         else:
-            raise ConciergeError("Research did not finish after several resumes.")
+            raise ConciergeError("Research did not finish within the round limit.")
 
-        notes = "\n\n".join(t for t in (_text_of(r) for r in responses) if t)
+        # The last text block is the write-up; earlier ones are progress chatter.
         if not notes:
             raise ConciergeError("Research came back empty.")
-        return notes, _sources_of(responses)
+        return notes[-1], sorted(seen)
+
+    def _report(self, blocks) -> None:
+        for b in blocks:
+            if getattr(b, "type", None) in ("server_tool_use", "mcp_tool_use"):
+                inp = getattr(b, "input", None) or {}
+                query = inp.get("query") or inp.get("url") or "" if isinstance(inp, dict) else ""
+                server = getattr(b, "server_name", None)
+                self.on_event(f"{server + '/' if server else ''}{getattr(b, 'name', 'tool')}: {query}")
+
+    def _run_local_tools(self, blocks, local_tools) -> list[dict[str, Any]]:
+        results = []
+        for b in blocks:
+            if getattr(b, "type", None) != "tool_use":
+                continue
+            fn = local_tools.get(b.name)
+            inp = b.input if isinstance(b.input, dict) else {}
+            if fn is None:
+                content, is_error = f"Unknown tool {b.name}", True
+            elif not (isinstance(inp.get("service"), str) and isinstance(inp.get("include_resolved"), bool)
+                      and set(inp) == {"service", "include_resolved"}):
+                content, is_error = f"INVALID_INPUT: expected service (string) and include_resolved (boolean), got {json.dumps(inp)}", True
+            else:
+                self.on_event(f"{b.name}: {inp.get('service') or 'all services'}")
+                try:
+                    content, is_error = json.dumps(fn(**inp)), False
+                except Exception as exc:  # tell the model instead of crashing
+                    content, is_error = f"{type(exc).__name__}: {exc}", True
+            result: dict[str, Any] = {"type": "tool_result", "tool_use_id": b.id, "content": content}
+            if is_error:
+                result["is_error"] = True
+            results.append(result)
+        return results
 
     # Phase 2 -------------------------------------------------------------
-    def structure(self, ticket: str, notes: str, sources: List[str]) -> Resolution:
-        source_list = "\n".join(f"- {u}" for u in sources) or "(none)"
+    def structure(self, ticket: str, notes: str) -> Resolution:
         response = self.client.beta.messages.parse(
             model=self.model,
             max_tokens=16000,
@@ -143,8 +172,7 @@ class Concierge:
                     "role": "user",
                     "content": (
                         f"<ticket>\n{ticket}\n</ticket>\n\n"
-                        f"<research_notes>\n{notes}\n</research_notes>\n\n"
-                        f"<retrieved_urls>\n{source_list}\n</retrieved_urls>"
+                        f"<research_notes>\n{notes}\n</research_notes>"
                     ),
                 }
             ],
@@ -164,5 +192,8 @@ class Concierge:
         ticket = ticket.strip()
         if not ticket:
             raise ConciergeError("The ticket is empty.")
-        notes, sources = self.research(ticket)
-        return Result(self.structure(ticket, notes, sources), notes, sources)
+        notes, seen = self.research(ticket)
+        resolution = self.structure(ticket, notes)
+        answer_urls = " ".join(r.url for r in resolution.references) + " " + resolution.resolution
+        unverified = citations.unverified_links(answer_urls, set(seen))
+        return Result(resolution, notes, seen, unverified)

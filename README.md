@@ -7,14 +7,38 @@ ready-to-send reply to the customer.
 
 Built on the Claude API (`claude-opus-5-5`).
 
-## How it works
+There are two ways to use it:
 
-1. **Research.** Claude reads the ticket and searches Microsoft's own documentation
-   (Microsoft Learn, Microsoft Support, Tech Community) with web search and web
-   fetch, limited to `microsoft.com` by default. It writes research notes.
+- **Web page** (`web/index.html`, published as a claude.ai artifact): paste a ticket
+  in the browser, no setup or API key. It works from the playbooks and Claude's own
+  knowledge and does not search the web, so steps it can't confirm are marked
+  "(unverified)".
+- **Command-line app** (`python -m m365_concierge`): also researches live Microsoft
+  documentation and checks the links in its answer.
+
+## What the agent knows
+
+- `agent/system-prompt.md`: who the agent is, facts that are easy to get wrong
+  (retired PowerShell modules, new Outlook vs classic, and so on), when to escalate,
+  safety rules. Lines marked **[GUESS]** still need the owner's confirmation.
+- `playbooks/*.md`: troubleshooting playbooks for intake, Exchange/Outlook, Teams,
+  SharePoint/OneDrive, Entra sign-in and licensing.
+
+Both are loaded into the prompt of the web page and the command-line app. After
+editing them, run `python scripts/build_web.py` to rebuild the web page.
+
+## How the command-line app works
+
+1. **Research.** Claude follows the system prompt and playbooks and looks things up
+   in the Microsoft Learn MCP server, the Microsoft 365 Roadmap MCP server, and web
+   search and web fetch limited to Microsoft's sites (`--community` adds community
+   sites). If `M365_TENANT_ID`, `M365_CLIENT_ID` and `M365_CLIENT_SECRET` are set
+   (an app registration with `ServiceHealth.Read.All`), it can also read that
+   tenant's service health. See `m365_concierge/sources.py` and `service_health.py`.
 2. **Structure.** A second call turns the ticket and notes into a validated
-   `Resolution` (see `m365_concierge/schema.py`). References may only come from
-   pages found during research.
+   `Resolution` (see `m365_concierge/schema.py`).
+3. **Link check.** Any link in the answer that never appeared in a research result
+   is flagged so you can verify it before sharing (`m365_concierge/citations.py`).
 
 Refusal fallbacks are on (`fallbacks: "default"`): if the model declines a ticket,
 the API retries it on a fallback model automatically.
@@ -37,7 +61,8 @@ python -m m365_concierge --file ticket.txt
 python -m m365_concierge --json           # structured JSON instead of Markdown
 python -m m365_concierge --notes          # also show the raw research notes
 python -m m365_concierge --no-research    # skip web research (faster, cheaper, less reliable)
-python -m m365_concierge --domain microsoft.com --domain office.com   # change allowed domains
+python -m m365_concierge --community      # also search community sites
+python -m m365_concierge --no-roadmap     # skip the Microsoft 365 Roadmap
 ```
 
 From Python:

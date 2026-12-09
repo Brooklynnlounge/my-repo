@@ -13,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 SAMPLE_RESOLUTION = {
     "summary": "Outbound mail is rejected with 550 5.7.708 for a brand-new tenant.",
+    "known_issue": "Not found",
     "product_area": "Exchange Online",
     "severity": "critical",
     "likely_causes": [
@@ -85,25 +86,30 @@ def parsed_ok():
     return NS(parsed_output=r, stop_reason="end_turn", stop_details=None, content=[])
 
 
-def test_resolve_happy_path_collects_sources_and_structures():
-    search = NS(type="web_search_tool_result",
-                content=[NS(url="https://learn.microsoft.com/a"), NS(url="https://learn.microsoft.com/a")])
-    fetch = NS(type="web_fetch_tool_result", content=NS(url="https://support.microsoft.com/b"))
-    client, msgs = fake_client([message([search, fetch, text("Notes: likely new tenant.")])], parsed_ok())
+def test_resolve_happy_path_researches_structures_and_checks_links():
+    search = {"type": "web_search_tool_result",
+              "content": [{"url": "https://support.microsoft.com/b"}]}
+    client, msgs = fake_client([message([search, text("Notes: likely new tenant.")])], parsed_ok())
 
     result = Concierge(client=client).resolve("  mail bounces 550 5.7.708  ")
 
     assert result.resolution.product_area.value == "Exchange Online"
-    assert result.sources == ["https://learn.microsoft.com/a", "https://support.microsoft.com/b"]
+    assert result.sources == ["https://support.microsoft.com/b"]
+    # The sample answer cites learn.microsoft.com/x, which research never saw.
+    assert result.unverified_links == ["https://learn.microsoft.com/x"]
     assert "new tenant" in result.research_notes
     call = msgs.stream_calls[0]
     assert call["model"] == "claude-opus-5-5"
-    assert {t["name"] for t in call["tools"]} == {"web_search", "web_fetch"}
-    assert all(t["allowed_domains"] == ["microsoft.com"] for t in call["tools"])
+    names = {t.get("name") or t.get("mcp_server_name") for t in call["tools"]}
+    assert {"web_search", "web_fetch", "microsoft-learn", "m365-roadmap"} <= names
+    assert {s["name"] for s in call["mcp_servers"]} == {"microsoft-learn", "m365-roadmap"}
+    assert "mcp-client-2025-11-20" in call["betas"]
     assert call["fallbacks"] == "default"
-    # The ticket, notes and sources reach the structuring call.
+    # The playbooks and system prompt are in the research prompt.
+    assert "<playbook name=\"exchange-outlook\">" in call["system"]
+    assert "Connect-MsolService" in call["system"]
     content = msgs.parse_calls[0]["messages"][0]["content"]
-    assert "550 5.7.708" in content and "new tenant" in content and "support.microsoft.com/b" in content
+    assert "550 5.7.708" in content and "new tenant" in content
 
 
 def test_pause_turn_is_resumed():
@@ -116,13 +122,30 @@ def test_pause_turn_is_resumed():
     assert len(msgs.stream_calls) == 2
     resumed = msgs.stream_calls[1]["messages"]
     assert resumed[-1]["role"] == "assistant"
-    assert "Done researching." in result.research_notes
+    assert result.research_notes == "Done researching."
+
+
+def test_local_service_health_tool_runs(monkeypatch):
+    for k in ("M365_TENANT_ID", "M365_CLIENT_ID", "M365_CLIENT_SECRET"):
+        monkeypatch.setenv(k, "x")
+    from m365_concierge import service_health
+    monkeypatch.setattr(service_health, "get_tenant_service_health",
+                        lambda service, include_resolved: {"count": 0, "issues": []})
+    call = NS(type="tool_use", id="tu_1", name="get_tenant_service_health",
+              input={"service": "Exchange Online", "include_resolved": False})
+    client, msgs = fake_client([message([call], stop_reason="tool_use"), message([text("No incident.")])],
+                               parsed_ok())
+    result = Concierge(client=client).resolve("mail is down for everyone")
+    sent = msgs.stream_calls[1]["messages"][-1]["content"][0]
+    assert sent["tool_use_id"] == "tu_1" and '"count": 0' in sent["content"]
+    assert result.research_notes == "No incident."
 
 
 def test_no_research_sends_no_tools():
     client, msgs = fake_client([message([text("From memory.")])], parsed_ok())
     Concierge(client=client, research=False).resolve("Outlook keeps asking for a password")
     assert "tools" not in msgs.stream_calls[0]
+    assert "mcp_servers" not in msgs.stream_calls[0]
     assert "turned off" in msgs.stream_calls[0]["system"]
 
 

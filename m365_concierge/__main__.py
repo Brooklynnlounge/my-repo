@@ -23,8 +23,9 @@ def main(argv=None) -> int:
     p.add_argument("--no-research", action="store_true", help="Don't search Microsoft docs.")
     p.add_argument("--notes", action="store_true", help="Also print the raw research notes.")
     p.add_argument("--effort", default="high", choices=["low", "medium", "high", "xhigh", "max"])
-    p.add_argument("--domain", action="append", dest="domains",
-                   help="Domain research may use (repeatable). Default: microsoft.com")
+    p.add_argument("--no-roadmap", action="store_true", help="Don't search the Microsoft 365 Roadmap.")
+    p.add_argument("--community", action="store_true",
+                   help="Also search community sites (practical365.com, Stack Overflow, Reddit...).")
     args = p.parse_args(argv)
 
     if args.file:
@@ -37,7 +38,9 @@ def main(argv=None) -> int:
         ticket = sys.stdin.read()
 
     concierge = Concierge(research=not args.no_research, effort=args.effort,
-                          allowed_domains=args.domains)
+                          include_roadmap=not args.no_roadmap,
+                          include_community=args.community,
+                          on_event=lambda msg: print(f"  ... {msg}", file=sys.stderr))
     print("Researching...", file=sys.stderr)
     try:
         result = concierge.resolve(ticket)
@@ -62,6 +65,9 @@ def main(argv=None) -> int:
         print(result.resolution.model_dump_json(indent=2))
     else:
         print(to_markdown(result.resolution))
+    if result.unverified_links:
+        print("\n> Link check: these links did not appear in the research results; verify them "
+              "before sharing:\n" + "\n".join(f"> - {u}" for u in result.unverified_links))
     if args.notes:
         print("\n---\n# Research notes\n\n" + result.research_notes)
     return 0

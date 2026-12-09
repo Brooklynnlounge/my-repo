@@ -64,6 +64,9 @@ class Reference(BaseModel):
 
 class Resolution(BaseModel):
     summary: str = Field(description="One or two sentences restating the customer's problem.")
+    known_issue: str = Field(
+        description="Yes, No or Not found, with the incident or message center ID and source if any."
+    )
     product_area: ProductArea
     severity: Severity
     likely_causes: List[LikelyCause]
