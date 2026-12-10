@@ -116,8 +116,19 @@ kept in the browser.
 **Letter storm** (from the menu, or T) is a 45-second scramble on the island:
 giant letterpress blocks fall from the sky, each with a shadow to dodge, and you race the
 rivals to eat the most. Gold letters count three, getting squashed drops two of
-yours, and the last ten seconds are a gold rush where every letter is gold. Win
-either round to earn a crown, which your pet then wears.
+yours, and the last ten seconds are a gold rush where every letter is gold.
+
+Three riding rounds sit around the island, each with its own venue. **Ice
+skating** is three laps of a frozen pond against the rivals. **Skateboard** is a
+minute in a skate park with kickers, a funbox and two rails: airs, half-turn
+spins, grabs and rail grinds all score points, and the most points wins.
+**Snowboard** is a race down a mountain gully past pines, with kickers to jump.
+In the races, a clean trick gives a burst of speed. On all three: A and D (or
+left and right) steer, W pushes, S brakes, space jumps, A and D in the air spin
+and shift grabs. Land facing along your line or you fall. On phones, the stick
+steers and pushes, and the buttons become Jump and Grab.
+
+Win any round to earn a crown, which your pet then wears.
 
 ### On itch.io
 

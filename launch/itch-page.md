@@ -23,7 +23,7 @@ on the form may differ a little.
 | --- | --- |
 | Title | Nib's Island |
 | Project URL | `nibs-island` |
-| Short description or tagline | A short break on a small island. A calm 3D party game with wooden toys: race rivals, dodge falling letterpress blocks, win crowns. |
+| Short description or tagline | A short break on a small island. A calm 3D party game with wooden toys: race rivals, dodge falling letterpress blocks, skate, skateboard and snowboard, win crowns. |
 | Classification | Games |
 | Kind of project | HTML |
 | Release status | In development (it invites feedback; switch to Released later) |
@@ -31,7 +31,7 @@ on the form may differ a little.
 | Uploads | `dist/nibs-island-itch.zip`, ticked as *played in the browser* |
 | Embed options | Embed in page, 960 × 600, fullscreen button on, mobile friendly on |
 | Genre | Platformer |
-| Tags | 3D, party game, platformer, casual, cozy, relaxing, virtual pet, singleplayer, short, toys |
+| Tags | 3D, party game, platformer, casual, cozy, relaxing, virtual pet, skateboarding, snowboarding, toys |
 | Generative AI question, if asked | Yes. The code was written with an AI assistant (Claude), and so was this description if you use it as is. Tick those boxes honestly; the art is made in code, not generated images. |
 | Cover image | `launch/cover.png` |
 | Screenshots | `launch/screenshot-1` to `-6` |
@@ -57,6 +57,14 @@ that you choose (10% by default).
 > more of the small wooden letters than your rivals. Gold letters are worth three, getting squashed costs you two, and the
 > last ten seconds are a gold rush.
 >
+> **Ice skating.** Three laps of a frozen pond, racing the others.
+>
+> **Skateboard.** A minute in the skate park: kickers, a funbox and two rails.
+> Airs, spins, grabs and grinds score points; the most points wins.
+>
+> **Snowboard.** Race down a mountain gully between the pines and hit the
+> kickers. A clean trick gives you a burst of speed.
+>
 > **Explore.** Roam the island and visit the seven life stages a pet can grow
 > through, from Egg to Mythic.
 >
@@ -66,7 +74,10 @@ that you choose (10% by default).
 > - Keyboard: WASD or arrows to move (or click the ground), Space to jump,
 >   Shift to dive, drag to turn the camera, Esc for the menu.
 >   R starts a race and T starts a storm.
+> - Riding: A and D steer, W pushes, S brakes, Space jumps, A and D in the air
+>   spin, Shift grabs.
 > - Phone: on-screen stick, Jump and Dive buttons, tap the ground to walk.
+>   When riding, the stick steers and the buttons are Jump and Grab.
 >
 > Plays in the browser on desktop and phones. Sound is on by default; switch it
 > off in the menu. Best times and crowns are saved in your browser.
